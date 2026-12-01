@@ -265,14 +265,6 @@ export const TransactionEntrySheet: React.FC<{
     onDismiss();
   };
 
-  const sheetTitle = isEditing
-    ? 'Edit Entry'
-    : mode === 'INCOME'
-      ? 'Add Money'
-      : mode === 'EXPENSE'
-        ? 'Spend'
-        : 'Move Money';
-
   const isLanternNight =
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
   const bannerTitle = isLanternNight ? 'Lantern Ledger' : 'Meadow Ledger';
