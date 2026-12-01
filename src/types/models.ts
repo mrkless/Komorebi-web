@@ -1,0 +1,381 @@
+export type CardType = 'CASH' | 'PAYROLL' | 'DEBIT' | 'SAVINGS' | 'EWALLET' | 'CREDIT';
+
+export const CARD_TYPE_LABELS: Record<CardType, string> = {
+  CASH: 'Cash',
+  PAYROLL: 'Payroll',
+  DEBIT: 'Debit Card',
+  SAVINGS: 'Savings',
+  EWALLET: 'E-Wallet',
+  CREDIT: 'Credit Card',
+};
+
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'GOAL_CONTRIBUTION';
+
+export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  INCOME: 'Deposit',
+  EXPENSE: 'Expense',
+  TRANSFER: 'Transfer',
+  GOAL_CONTRIBUTION: 'Goal Save',
+};
+
+export type CategoryType = 'EXPENSE' | 'INCOME';
+
+export const CATEGORY_TYPE_LABELS: Record<CategoryType, string> = {
+  EXPENSE: 'Expense',
+  INCOME: 'Income',
+};
+
+export type RecurringFrequency = 'DAILY' | 'WEEKLY' | 'SEMI_MONTHLY' | 'MONTHLY' | 'YEARLY';
+
+export const RECURRING_FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
+  DAILY: 'Daily',
+  WEEKLY: 'Weekly',
+  SEMI_MONTHLY: 'Semi-Monthly',
+  MONTHLY: 'Monthly',
+  YEARLY: 'Yearly',
+};
+
+export type PayCycleType = 'WEEKLY' | 'BI_WEEKLY' | 'SEMI_MONTHLY' | 'MONTHLY';
+
+export const PAY_CYCLE_TYPE_LABELS: Record<PayCycleType, string> = {
+  WEEKLY: 'Weekly',
+  BI_WEEKLY: 'Bi-Weekly',
+  SEMI_MONTHLY: 'Semi-Monthly',
+  MONTHLY: 'Monthly',
+};
+
+export type AnalyticsPeriod = 'CURRENT_PAY_CYCLE' | 'THIS_MONTH' | 'LAST_3_MONTHS' | 'ALL_TIME';
+
+export const ANALYTICS_PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
+  CURRENT_PAY_CYCLE: 'This Pay Cycle',
+  THIS_MONTH: 'This Month',
+  LAST_3_MONTHS: 'Last 3 Months',
+  ALL_TIME: 'All Time',
+};
+
+export type PastelColorKey =
+  | 'SAGE_MIST'
+  | 'SKY_BREEZE'
+  | 'BUTTERCREAM'
+  | 'SAKURA_BLUSH'
+  | 'LAVENDER_DEW'
+  | 'PEACH_HONEY'
+  | 'SEAFOAM_MINT'
+  | 'CLAY_TERRACOTTA';
+
+export interface PastelSwatchColors {
+  key: PastelColorKey;
+  label: string;
+  gradientStart: string;
+  gradientEnd: string;
+  pillBg: string;
+  pillInk: string;
+  chartFill: string;
+}
+
+export const PASTEL_SWATCHES: Record<PastelColorKey, PastelSwatchColors> = {
+  SAGE_MIST: {
+    key: 'SAGE_MIST',
+    label: 'Meadow Sage',
+    gradientStart: '#D4E8D0',
+    gradientEnd: '#B7D7B5',
+    pillBg: '#D6E9D3',
+    pillInk: '#172F1C',
+    chartFill: '#6DA378',
+  },
+  SKY_BREEZE: {
+    key: 'SKY_BREEZE',
+    label: 'Morning Sky',
+    gradientStart: '#D2E9F7',
+    gradientEnd: '#B5D8EE',
+    pillBg: '#D4EAF8',
+    pillInk: '#132E40',
+    chartFill: '#649FC2',
+  },
+  BUTTERCREAM: {
+    key: 'BUTTERCREAM',
+    label: 'Sunlit Butter',
+    gradientStart: '#FBE9BF',
+    gradientEnd: '#F2D490',
+    pillBg: '#F9E6BA',
+    pillInk: '#3C2605',
+    chartFill: '#D9A648',
+  },
+  SAKURA_BLUSH: {
+    key: 'SAKURA_BLUSH',
+    label: 'Sakura Blush',
+    gradientStart: '#F9DADE',
+    gradientEnd: '#EEBCC3',
+    pillBg: '#F8D8DC',
+    pillInk: '#43151B',
+    chartFill: '#CF7B85',
+  },
+  LAVENDER_DEW: {
+    key: 'LAVENDER_DEW',
+    label: 'Lavender Mist',
+    gradientStart: '#E4DDF5',
+    gradientEnd: '#CCC0EA',
+    pillBg: '#E6DFF7',
+    pillInk: '#281C45',
+    chartFill: '#9380C7',
+  },
+  PEACH_HONEY: {
+    key: 'PEACH_HONEY',
+    label: 'Peach Honey',
+    gradientStart: '#FCE0CC',
+    gradientEnd: '#F3C3A1',
+    pillBg: '#FCE2CE',
+    pillInk: '#421E0A',
+    chartFill: '#D98A5C',
+  },
+  SEAFOAM_MINT: {
+    key: 'SEAFOAM_MINT',
+    label: 'Seafoam Mint',
+    gradientStart: '#CDEEE7',
+    gradientEnd: '#AADED3',
+    pillBg: '#D0EFE8',
+    pillInk: '#0E342D',
+    chartFill: '#58AC9E',
+  },
+  CLAY_TERRACOTTA: {
+    key: 'CLAY_TERRACOTTA',
+    label: 'Warm Clay',
+    gradientStart: '#ECDAD0',
+    gradientEnd: '#DEC1B0',
+    pillBg: '#EEDDD3',
+    pillInk: '#3A2114',
+    chartFill: '#B68062',
+  },
+};
+
+export const PASTEL_COLOR_KEYS: PastelColorKey[] = [
+  'SAGE_MIST',
+  'SKY_BREEZE',
+  'BUTTERCREAM',
+  'SAKURA_BLUSH',
+  'LAVENDER_DEW',
+  'PEACH_HONEY',
+  'SEAFOAM_MINT',
+  'CLAY_TERRACOTTA',
+];
+
+export function toPastelSwatch(key?: string | null): PastelSwatchColors {
+  if (key && key in PASTEL_SWATCHES) {
+    return PASTEL_SWATCHES[key as PastelColorKey];
+  }
+  return PASTEL_SWATCHES.SAGE_MIST;
+}
+
+export type IconKey =
+  | 'COMMUTE'
+  | 'COFFEE'
+  | 'DINING'
+  | 'GROCERIES'
+  | 'HOME'
+  | 'UTILITIES'
+  | 'MOBILE'
+  | 'WORK'
+  | 'LAPTOP'
+  | 'HEALTH'
+  | 'SHOPPING'
+  | 'FAMILY'
+  | 'LEISURE'
+  | 'TRAVEL'
+  | 'EDUCATION'
+  | 'PETS'
+  | 'SELF_CARE'
+  | 'SALARY'
+  | 'BONUS'
+  | 'FREELANCE'
+  | 'SAVINGS'
+  | 'BANK'
+  | 'CARD'
+  | 'WALLET'
+  | 'EWALLET'
+  | 'SPARKLE';
+
+export const ICON_KEY_LABELS: Record<IconKey, string> = {
+  COMMUTE: 'Commute',
+  COFFEE: 'Coffee & Lunch',
+  DINING: 'Dining',
+  GROCERIES: 'Groceries',
+  HOME: 'Rent & Home',
+  UTILITIES: 'Utilities',
+  MOBILE: 'Mobile & Fiber',
+  WORK: 'Work & Office',
+  LAPTOP: 'Tech & Gear',
+  HEALTH: 'Health',
+  SHOPPING: 'Shopping',
+  FAMILY: 'Family',
+  LEISURE: 'Leisure',
+  TRAVEL: 'Travel',
+  EDUCATION: 'Learning',
+  PETS: 'Pets',
+  SELF_CARE: 'Self Care',
+  SALARY: 'Salary',
+  BONUS: 'Bonus',
+  FREELANCE: 'Side Hustle',
+  SAVINGS: 'Savings',
+  BANK: 'Bank',
+  CARD: 'Card',
+  WALLET: 'Wallet',
+  EWALLET: 'E-Wallet',
+  SPARKLE: 'Dream',
+};
+
+export const ICON_KEYS: IconKey[] = Object.keys(ICON_KEY_LABELS) as IconKey[];
+
+export interface BankCard {
+  id: number;
+  name: string;
+  bankLabel: string;
+  cardType: CardType;
+  lastFour: string;
+  balanceCentavos: number;
+  pastelColorKey: PastelColorKey | string;
+  isArchived: boolean;
+  createdAtMillis: number;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  type: CategoryType;
+  iconKey: IconKey | string;
+  pastelColorKey: PastelColorKey | string;
+  isDefault: boolean;
+  sortOrder: number;
+}
+
+export interface LedgerTransaction {
+  id: number;
+  type: TransactionType;
+  amountCentavos: number;
+  cardId: number;
+  toCardId?: number | null;
+  categoryId?: number | null;
+  goalId?: number | null;
+  note: string;
+  timestampMillis: number;
+  recurringRuleId?: number | null;
+  isPaycheck: boolean;
+}
+
+export interface SavingsGoal {
+  id: number;
+  name: string;
+  targetAmountCentavos: number;
+  monthlyTargetCentavos: number;
+  currentSavedCentavos: number;
+  linkedCardId?: number | null;
+  iconKey: IconKey | string;
+  pastelColorKey: PastelColorKey | string;
+  targetDateMillis?: number | null;
+  isCompleted: boolean;
+  createdAtMillis: number;
+}
+
+export interface RecurringRule {
+  id: number;
+  title: string;
+  type: TransactionType;
+  amountCentavos: number;
+  cardId: number;
+  categoryId?: number | null;
+  frequency: RecurringFrequency;
+  dayOfMonthPrimary: number;
+  dayOfMonthSecondary?: number | null;
+  isEndOfMonthSecondary: boolean;
+  nextDueDateMillis: number;
+  autoPost: boolean;
+  isActive: boolean;
+}
+
+export interface GoalSplitAllocation {
+  goalId: number;
+  amountCentavos: number;
+}
+
+export interface PayCycleConfig {
+  cycleType: PayCycleType;
+  weeklyPayDayOfWeek: number; // 0=Sun..6=Sat (JS Date.getDay)
+  firstPayDay: number;
+  secondPayDay: number;
+  isEndOfMonthSecond: boolean;
+  biWeeklyAnchorMillis: number;
+  adjustForWeekends: boolean;
+  darkModeEnabled: boolean;
+  onboardingDismissed: boolean;
+  notificationsEnabled: boolean;
+  showPaydayCountdown: boolean;
+  reminderHour: number;
+  monthlyBudgetCentavos: number;
+}
+
+export interface PayCycleWindow {
+  startMillis: number;
+  endMillis: number;
+  nextPaydayMillis: number;
+  daysUntilNextPayday: number;
+  nextPaydayLabel: string;
+  periodTitle: string;
+}
+
+export interface CategorySpendSlice {
+  categoryId: number | null;
+  categoryName: string;
+  iconKey: string;
+  pastelColorKey: string;
+  amountCentavos: number;
+  sharePercent: number;
+  transactionCount: number;
+}
+
+export interface PeriodCashflowBar {
+  label: string;
+  incomeCentavos: number;
+  expenseCentavos: number;
+}
+
+export interface DailySpendPoint {
+  dayLabel: string;
+  expenseCentavos: number;
+  isToday: boolean;
+}
+
+export interface AnalyticsSnapshot {
+  totalIncomeCentavos: number;
+  totalExpenseCentavos: number;
+  totalGoalSavedCentavos: number;
+  netCashflowCentavos: number;
+  savingsRatePercent: number;
+  dailyBurnRateCentavos: number;
+  recurringExpenseCentavos: number;
+  discretionaryExpenseCentavos: number;
+  thisMonthExpenseCentavos: number;
+  expenseDeltaPercent: number | null;
+  biggestExpenseAmountCentavos: number;
+  biggestExpenseLabel: string | null;
+  calmDaysInWeekCount: number;
+  categorySlices: CategorySpendSlice[];
+  dailySpendBars: DailySpendPoint[];
+  periodBars: PeriodCashflowBar[];
+  topCategory: CategorySpendSlice | null;
+}
+
+export interface LedgerFilterState {
+  searchQuery: string;
+  selectedCardId: number | null;
+  selectedCategoryId: number | null;
+  selectedType: TransactionType | null;
+}
+
+export type PokoMood = 'CALM' | 'HAPPY' | 'COZY_NIGHT';
+
+export interface KomorebiToastEvent {
+  id: number;
+  message: string;
+  isCelebration: boolean;
+  mood: PokoMood;
+  canUndo: boolean;
+}

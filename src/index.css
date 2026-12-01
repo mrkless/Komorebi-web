@@ -1,0 +1,212 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #FBF7EE;
+  --surface-warm: #F0EAD9;
+  --surface-card: #FFFEFA;
+  --primary: #3E6F49;
+  --on-primary: #FFFEFA;
+  --primary-container: #D3E7CF;
+  --on-primary-container: #172D1C;
+  --secondary: #477B9B;
+  --on-secondary: #FFFEFA;
+  --secondary-container: #D2E9F7;
+  --on-secondary-container: #132E3F;
+  --tertiary: #A77119;
+  --on-tertiary: #FFFEFA;
+  --tertiary-container: #F8E3B4;
+  --on-tertiary-container: #3A2404;
+  --error: #A84C56;
+  --on-error: #FFFEFA;
+  --error-container: #F7D6D9;
+  --on-error-container: #45141A;
+  --ink: #151F17;
+  --muted-ink: #3B4B3E;
+  --outline: #919C8F;
+  --outline-variant: #CFC8B6;
+  --backdrop-from: #E0EFF5;
+  --backdrop-via: #FBF7EE;
+  --backdrop-to: #ECF4E6;
+}
+
+.dark {
+  --bg: #111319;
+  --surface-warm: #1F1B16;
+  --surface-card: #28221B;
+  --primary: #F5BA62;
+  --on-primary: #261704;
+  --primary-container: #4B3618;
+  --on-primary-container: #FFF2DC;
+  --secondary: #91C6DD;
+  --on-secondary: #0E232E;
+  --secondary-container: #213A4A;
+  --on-secondary-container: #FBF3E4;
+  --tertiary: #97CA9C;
+  --on-tertiary: #0F2413;
+  --tertiary-container: #28422C;
+  --on-tertiary-container: #FBF3E4;
+  --error: #F3A3AC;
+  --on-error: #330C12;
+  --error-container: #5A2830;
+  --on-error-container: #FBF3E4;
+  --ink: #FBF3E4;
+  --muted-ink: #D6C7B2;
+  --outline: #836A4B;
+  --outline-variant: #473B2C;
+  --backdrop-from: #0E1018;
+  --backdrop-via: #171513;
+  --backdrop-to: #231B14;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Fraunces", ui-serif, Georgia, serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ghibli-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.008);
+  }
+}
+
+@keyframes ghibli-sway {
+  0%,
+  100% {
+    transform: rotate(-5.5deg);
+  }
+  50% {
+    transform: rotate(5.5deg);
+  }
+}
+
+@keyframes poko-bob {
+  0%,
+  100% {
+    transform: translateY(-2.5px);
+  }
+  50% {
+    transform: translateY(2.5px);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes mote-drift-day {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate(14px, 18px) rotate(16deg);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate(-6px, 34px) rotate(-10deg);
+    opacity: 0.45;
+  }
+}
+
+@keyframes firefly-pulse {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(0.85);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate(10px, -10px) scale(1.15);
+    opacity: 0.95;
+  }
+}
+
+@keyframes celebration-particle {
+  0% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(0.6) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.animate-ghibli-breathe {
+  animation: ghibli-breathe 3.6s ease-in-out infinite;
+}
+
+.animate-ghibli-sway {
+  transform-origin: 50% 8%;
+  animation: ghibli-sway 2.6s ease-in-out infinite;
+}
+
+.animate-poko-bob {
+  animation: poko-bob 1.9s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ghibli-breathe,
+  .animate-ghibli-sway,
+  .animate-poko-bob,
+  .animate-glow-pulse {
+    animation: none !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
