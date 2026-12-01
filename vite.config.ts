@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+   base: "/Komorebi-web/",
   plugins: [
     react(),
     tailwindcss(),
