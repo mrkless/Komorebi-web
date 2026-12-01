@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Wallet } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { BankCard } from '../types/models';
 import { CurrencyFormatter } from '../domain/currencyFormatter';
 import { AnimatedPesoText, SectionHeading } from '../components/GhibliMotion';
@@ -45,32 +45,56 @@ export const CardsWalletScreen: React.FC<{
       </div>
 
       {/* Cozy Wallet Summary Banner */}
-      <section className="relative rounded-[26px] overflow-hidden border border-[var(--outline-variant)] shadow-sm">
-        <img
-          src="/images/img_empty_wallet.jpg"
-          alt="Wallet sanctuary illustration"
-          className="w-full h-36 object-cover"
-          referrerPolicy="no-referrer"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(95deg, rgba(20,28,22,0.86) 0%, rgba(20,28,22,0.62) 60%, rgba(20,28,22,0.35) 100%)',
-          }}
-        />
-        <div className="relative sm:absolute sm:inset-0 p-5 flex flex-col justify-center text-[#FFFBF2]">
-          <div className="text-xs font-bold text-[#FFE8AC] flex items-center gap-1.5">
-            <Wallet size={13} />
-            Total Cash & Card Balance
-          </div>
-          <AnimatedPesoText
-            targetCentavos={totalLiquidBalanceCentavos}
-            className="font-display text-2xl sm:text-3xl font-semibold mt-1 block"
+      <section className="rounded-[26px] overflow-hidden bg-[var(--surface-card)] border border-[var(--outline-variant)] shadow-sm">
+        <div className="relative h-28 w-full overflow-hidden">
+          <img
+            src="/images/img_empty_wallet.jpg"
+            alt="Wallet sanctuary illustration"
+            className="w-full h-full object-cover"
+            referrerPolicy="no-referrer"
           />
-          <div className="text-xs text-white/85 mt-1 tabular-nums">
-            Cash: {CurrencyFormatter.formatPeso(cashBalanceCentavos)} • Bank & E-Wallets:{' '}
-            {CurrencyFormatter.formatPeso(bankCardsBalanceCentavos)}
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/50 to-transparent" />
+        </div>
+
+        <div className="px-5 pb-5 pt-1 space-y-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted-ink)]">
+              Total Cash & Card Balance
+            </div>
+            <AnimatedPesoText
+              targetCentavos={totalLiquidBalanceCentavos}
+              className="font-display text-2xl sm:text-3xl font-semibold text-[var(--ink)] mt-0.5 block"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div
+              className={`rounded-2xl px-3.5 py-2.5 ${
+                isLanternNight
+                  ? 'bg-[#3A321F]/80 border border-[#5B4D2B]/60'
+                  : 'bg-[#FFF5C8] border border-[#F0E2A4]'
+              }`}
+            >
+              <div className="text-[11px] font-medium text-[var(--muted-ink)]">Cash</div>
+              <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {CurrencyFormatter.formatPeso(cashBalanceCentavos)}
+              </div>
+            </div>
+
+            <div
+              className={`rounded-2xl px-3.5 py-2.5 ${
+                isLanternNight
+                  ? 'bg-[#1F3527]/80 border border-[#355A42]/60'
+                  : 'bg-[#E2F4DF] border border-[#C6E4C1]'
+              }`}
+            >
+              <div className="text-[11px] font-medium text-[var(--muted-ink)]">
+                Bank & E-Wallets
+              </div>
+              <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {CurrencyFormatter.formatPeso(bankCardsBalanceCentavos)}
+              </div>
+            </div>
           </div>
         </div>
       </section>

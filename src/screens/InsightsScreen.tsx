@@ -116,16 +116,19 @@ export const InsightsScreen: React.FC<{
       </div>
 
       {/* Hero Summary Card */}
-      <section className="rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-5 space-y-4">
+      <section className="rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-5 space-y-4 shadow-xs">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <GhibliSpiritMascot isLanternNight={isLanternNight} mood={pokoMood} size={46} />
+            <GhibliSpiritMascot isLanternNight={isLanternNight} mood={pokoMood} size={44} />
             <div className="min-w-0">
               <div className="text-xs font-bold text-[var(--primary)]">{periodHeadline}</div>
-              <div className="font-display text-2xl font-semibold text-[var(--ink)] tabular-nums mt-0.5">
-                {CurrencyFormatter.formatPeso(snap.netCashflowCentavos, true)}
+              <div className="text-sm font-semibold text-[var(--ink)] mt-0.5 leading-snug">
+                {snap.totalIncomeCentavos === 0 && snap.totalExpenseCentavos === 0
+                  ? 'Quiet waters — ready for your first entry'
+                  : snap.netCashflowCentavos >= 0
+                    ? 'Steady flow — staying above water'
+                    : 'Gentle heads-up — spending exceeds income'}
               </div>
-              <div className="text-[11px] text-[var(--muted-ink)]">Net cashflow</div>
             </div>
           </div>
 
@@ -148,25 +151,32 @@ export const InsightsScreen: React.FC<{
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 pt-1">
-          <div className="rounded-2xl bg-[var(--surface-warm)]/70 px-3 py-2.5">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div>
             <div className="text-[11px] text-[var(--muted-ink)]">Income</div>
             <div className="text-sm font-bold text-[var(--primary)] tabular-nums mt-0.5">
               {CurrencyFormatter.formatPesoCompact(snap.totalIncomeCentavos)}
             </div>
           </div>
-          <div className="rounded-2xl bg-[var(--surface-warm)]/70 px-3 py-2.5">
+          <div>
             <div className="text-[11px] text-[var(--muted-ink)]">Spent</div>
             <div className="text-sm font-bold text-[var(--error)] tabular-nums mt-0.5">
               {CurrencyFormatter.formatPesoCompact(snap.totalExpenseCentavos)}
             </div>
           </div>
-          <div className="rounded-2xl bg-[var(--surface-warm)]/70 px-3 py-2.5">
+          <div>
             <div className="text-[11px] text-[var(--muted-ink)]">Saved</div>
-            <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+            <div className="text-sm font-bold text-[var(--secondary)] tabular-nums mt-0.5">
               {snap.savingsRatePercent}%
             </div>
           </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--surface-warm)]/80 border border-[var(--outline-variant)]/50 px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-xs font-medium text-[var(--muted-ink)]">Net Cashflow</span>
+          <span className="text-sm font-bold text-[var(--primary)] tabular-nums">
+            {CurrencyFormatter.formatPeso(snap.netCashflowCentavos, true)}
+          </span>
         </div>
       </section>
 

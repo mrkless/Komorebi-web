@@ -3,14 +3,12 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  CalendarClock,
   Check,
   Filter,
   Leaf,
   Plus,
   Search,
   SkipForward,
-  Sparkles,
   Wallet,
   X,
 } from 'lucide-react';
@@ -53,6 +51,7 @@ export const HomeMeadowScreen: React.FC<{
   onCardFilterChange: (cardId: number | null) => void;
   onClearFilters: () => void;
   onOpenPayCycleSettings: () => void;
+  onNavigateToWallets: () => void;
 }> = ({
   uiState,
   isLanternNight,
@@ -68,7 +67,8 @@ export const HomeMeadowScreen: React.FC<{
   onTypeFilterChange,
   onCardFilterChange,
   onClearFilters,
-  onOpenPayCycleSettings,
+  onOpenPayCycleSettings: _onOpenPayCycleSettings,
+  onNavigateToWallets,
 }) => {
   const [showFilters, setShowFilters] = useState(false);
 
@@ -153,83 +153,44 @@ export const HomeMeadowScreen: React.FC<{
 
   return (
     <div className="space-y-5">
-      {/* Hero Meadow / Lantern Balance Card */}
-      <section className="relative rounded-[28px] overflow-hidden border border-[var(--outline-variant)] shadow-md">
-        <img
-          src={isLanternNight ? '/images/img_lantern_banner.jpg' : '/images/img_meadow_banner.jpg'}
-          alt="Komorebi balance banner"
-          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
-          referrerPolicy="no-referrer"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: isLanternNight
-              ? 'linear-gradient(180deg, rgba(20,16,12,0.52) 0%, rgba(20,16,12,0.82) 100%)'
-              : 'linear-gradient(180deg, rgba(16,32,20,0.42) 0%, rgba(16,32,20,0.78) 100%)',
-          }}
-        />
-        <MeadowFloatingMotes isLanternNight={isLanternNight} className="opacity-70" />
+      {/* Hero Balance Card */}
+      <section className="rounded-[28px] overflow-hidden bg-[var(--surface-card)] border border-[var(--outline-variant)] shadow-sm">
+        <div className="relative h-28 w-full overflow-hidden">
+          <img
+            src={isLanternNight ? '/images/img_lantern_banner.jpg' : '/images/img_meadow_banner.jpg'}
+            alt="Komorebi balance banner"
+            className="w-full h-full object-cover transition-opacity duration-500"
+            referrerPolicy="no-referrer"
+          />
+          <MeadowFloatingMotes isLanternNight={isLanternNight} className="opacity-70" />
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/50 to-transparent" />
+        </div>
 
-        <div className="relative z-10 p-5 sm:p-6 text-[#FFFBF2]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-xs px-3 py-1 text-xs font-bold text-[#FFF3D1]">
-              <Wallet size={13} />
-              Total Cash & Cards
+        <div className="px-5 pb-5 pt-1 space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[var(--muted-ink)]">Total Balance</span>
+            <span className="text-[11px] text-[var(--muted-ink)] tabular-nums">
+              Cash {CurrencyFormatter.formatPesoCompact(uiState.cashBalanceCentavos)} • Cards{' '}
+              {CurrencyFormatter.formatPesoCompact(uiState.bankCardsBalanceCentavos)}
             </span>
-
-            {uiState.payCycleConfig.showPaydayCountdown ? (
-              <button
-                type="button"
-                onClick={onOpenPayCycleSettings}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF5D6]/20 hover:bg-[#FFF5D6]/30 backdrop-blur-xs border border-white/25 px-3 py-1 text-xs font-bold text-[#FFF5D6] cursor-pointer transition"
-              >
-                <CalendarClock size={13} />
-                <span>
-                  {uiState.payCycleWindow.daysUntilNextPayday === 0
-                    ? 'Payday Today!'
-                    : `${uiState.payCycleWindow.daysUntilNextPayday}d to Payday`}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenPayCycleSettings}
-                className="inline-flex items-center gap-1 rounded-full bg-black/30 hover:bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white/85 cursor-pointer transition"
-              >
-                <Sparkles size={12} />
-                <span>{uiState.cards.length} wallet{uiState.cards.length === 1 ? '' : 's'}</span>
-              </button>
-            )}
           </div>
 
-          <div className="mt-3">
-            <AnimatedPesoText
-              targetCentavos={uiState.totalLiquidBalanceCentavos}
-              className="font-display text-3xl sm:text-4xl font-semibold tracking-tight block"
-            />
-            <div className="text-xs text-white/80 mt-1 tabular-nums">
-              Cash: {CurrencyFormatter.formatPeso(uiState.cashBalanceCentavos)} • Cards &
-              E-Wallets: {CurrencyFormatter.formatPeso(uiState.bankCardsBalanceCentavos)}
-            </div>
-          </div>
+          <AnimatedPesoText
+            targetCentavos={uiState.totalLiquidBalanceCentavos}
+            className="font-display text-3xl font-semibold tracking-tight text-[var(--ink)] block"
+          />
 
-          {/* Safe to Spend + Upcoming Bills Strip */}
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl bg-black/35 backdrop-blur-xs border border-white/15 px-3.5 py-2.5">
-              <div className="text-[11px] font-semibold text-white/75">Safe to Spend</div>
-              <div className="text-sm sm:text-base font-bold tabular-nums text-[#E2F5D8] mt-0.5">
-                {CurrencyFormatter.formatPeso(uiState.safeToSpendCentavos)}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-black/35 backdrop-blur-xs border border-white/15 px-3.5 py-2.5">
-              <div className="text-[11px] font-semibold text-white/75">
-                {uiState.payCycleConfig.showPaydayCountdown ? 'Bills Before Payday' : 'Upcoming Bills'}
-              </div>
-              <div className="text-sm sm:text-base font-bold tabular-nums text-[#FCE3BA] mt-0.5">
-                {CurrencyFormatter.formatPeso(uiState.upcomingRecurringExpenseBeforePaydayCentavos)}
-              </div>
-            </div>
+          <div
+            className={`rounded-2xl px-3.5 py-2.5 flex items-center justify-between ${
+              isLanternNight
+                ? 'bg-[#2B3D2E]/80 border border-[#3E5C43]/60'
+                : 'bg-[#E2F4DF] border border-[#C6E4C1]'
+            }`}
+          >
+            <span className="text-xs font-semibold text-[var(--ink)]/85">Safe to Spend</span>
+            <span className="text-sm font-bold tabular-nums text-[var(--ink)]">
+              {CurrencyFormatter.formatPeso(uiState.safeToSpendCentavos)}
+            </span>
           </div>
         </div>
       </section>
@@ -265,6 +226,29 @@ export const HomeMeadowScreen: React.FC<{
       </section>
 
       {/* Poko Spirit Whisper Banner */}
+      {uiState.cards.length === 0 && (
+        <button
+          type="button"
+          onClick={onNavigateToWallets}
+          className="w-full rounded-2xl bg-[var(--primary-container)]/60 border border-[var(--primary)]/35 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--primary-container)]/80 transition cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+              <Wallet size={18} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--ink)]">Add a wallet first</div>
+              <div className="text-[11px] text-[var(--muted-ink)]">
+                Tap here to add your bank card or e-wallet.
+              </div>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-[var(--primary)] text-[var(--on-primary)] px-3 py-1 text-[11px] font-bold">
+            Add Wallet
+          </span>
+        </button>
+      )}
+
       <SpiritWhisperBanner isLanternNight={isLanternNight} whispers={whispers} />
 
       {/* Pending Recurring Confirmations */}

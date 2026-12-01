@@ -28,6 +28,7 @@ import { CurrencyFormatter } from '../domain/currencyFormatter';
 import { PayCycleCalculator } from '../domain/payCycleCalculator';
 import { IconBadgeGlyph } from './IconResolver';
 import { ModalContainer } from './ModalContainer';
+import { GhibliSpiritMascot } from './GhibliMotion';
 
 const DAY_MS = 86_400_000;
 
@@ -272,17 +273,45 @@ export const TransactionEntrySheet: React.FC<{
         ? 'Spend'
         : 'Move Money';
 
+  const isLanternNight =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const bannerTitle = isLanternNight ? 'Lantern Ledger' : 'Meadow Ledger';
+  const bannerSubtitle = isEditing
+    ? 'Update this ledger entry'
+    : mode === 'INCOME'
+      ? 'Add income or salary to your wallet'
+      : mode === 'EXPENSE'
+        ? 'Record an expense from your wallet'
+        : 'Move money between wallets';
+
   return (
-    <ModalContainer open={open} onClose={onDismiss} title={sheetTitle}>
+    <ModalContainer open={open} onClose={onDismiss} title={isEditing ? 'Edit Entry' : ''}>
       <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Cozy Ledger Banner */}
+        <div
+          className={`rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 ${
+            isLanternNight
+              ? 'bg-[#0F1B29]/90 border-[#3A4A5E]/60'
+              : 'bg-gradient-to-r from-[#F2F8EE] to-[#EBF6F7] border-[#CFE2CE]'
+          }`}
+        >
+          <GhibliSpiritMascot isLanternNight={isLanternNight} mood="HAPPY" size={34} />
+          <div className="min-w-0">
+            <div className="font-display text-sm font-semibold text-[var(--ink)]">
+              {bannerTitle}
+            </div>
+            <div className="text-[11px] text-[var(--muted-ink)] truncate">{bannerSubtitle}</div>
+          </div>
+        </div>
+
         {/* 3-mode switcher */}
         {!isEditing && (
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                ['EXPENSE', 'Spend'],
-                ['INCOME', 'Add'],
-                ['TRANSFER', 'Move'],
+                ['EXPENSE', '− Spend'],
+                ['INCOME', '+ Add'],
+                ['TRANSFER', '⇄ Move'],
               ] as [TransactionType, string][]
             ).map(([t, label]) => {
               const selected = mode === t;
@@ -293,8 +322,8 @@ export const TransactionEntrySheet: React.FC<{
                   onClick={() => setMode(t)}
                   className={`h-11 rounded-2xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     selected
-                      ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)] border border-[var(--primary)]/50'
-                      : 'bg-[var(--surface-warm)] text-[var(--muted-ink)] hover:text-[var(--ink)]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                      : 'bg-[var(--surface-warm)] text-[var(--muted-ink)] hover:text-[var(--ink)] border border-[var(--outline-variant)]/50'
                   }`}
                 >
                   {label}

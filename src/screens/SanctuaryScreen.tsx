@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Play, Plus, Repeat, Sprout } from 'lucide-react';
+import { Calendar, Play, Plus } from 'lucide-react';
 import {
   BankCard,
   Category,
@@ -58,94 +58,107 @@ export const SanctuaryScreen: React.FC<{
   );
 
   return (
-    <div className="space-y-5">
-      {/* Segmented Tabs + Create Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-2xl bg-[var(--surface-warm)] p-1 border border-[var(--outline-variant)]/60">
-          <button
-            type="button"
-            onClick={() => setTab('GOALS')}
-            className={`h-10 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
-              tab === 'GOALS'
-                ? 'bg-[var(--surface-card)] text-[var(--ink)] shadow-xs'
-                : 'text-[var(--muted-ink)]'
-            }`}
-          >
-            <Sprout size={15} className="text-[var(--primary)]" />
-            <span>Goals ({goals.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('RECURRING')}
-            className={`h-10 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
-              tab === 'RECURRING'
-                ? 'bg-[var(--surface-card)] text-[var(--ink)] shadow-xs'
-                : 'text-[var(--muted-ink)]'
-            }`}
-          >
-            <Repeat size={15} className="text-[var(--secondary)]" />
-            <span>Recurring ({recurringRules.length})</span>
-          </button>
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-medium text-[var(--ink)]">
+            Savings Sanctuary
+          </h2>
+          <p className="text-xs text-[var(--muted-ink)]">Nurture your monthly sprouts</p>
         </div>
 
         <button
           type="button"
           onClick={tab === 'GOALS' ? onAddGoalClick : onAddRuleClick}
-          className="h-11 px-4 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:brightness-95 transition whitespace-nowrap"
+          className="h-10 px-4 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:brightness-95 transition whitespace-nowrap"
         >
-          <Plus size={16} />
-          <span>{tab === 'GOALS' ? 'Plant Goal' : 'Add Schedule'}</span>
+          <Plus size={15} />
+          <span>{tab === 'GOALS' ? 'New Goal' : 'Add Schedule'}</span>
+        </button>
+      </div>
+
+      {/* Segmented Tabs */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={() => setTab('GOALS')}
+          className={`h-10 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition border whitespace-nowrap ${
+            tab === 'GOALS'
+              ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)] border-[var(--primary)]/35'
+              : 'bg-[var(--surface-card)] text-[var(--muted-ink)] border-[var(--outline-variant)]'
+          }`}
+        >
+          <span>Goals ({goals.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('RECURRING')}
+          className={`h-10 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition border whitespace-nowrap ${
+            tab === 'RECURRING'
+              ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)] border-[var(--primary)]/35'
+              : 'bg-[var(--surface-card)] text-[var(--muted-ink)] border-[var(--outline-variant)]'
+          }`}
+        >
+          <span>Recurring ({recurringRules.length})</span>
         </button>
       </div>
 
       {tab === 'GOALS' ? (
         <div className="space-y-4">
-          {/* Garden Banner */}
-          <div className="relative rounded-[26px] overflow-hidden border border-[var(--outline-variant)] shadow-sm">
-            <img
-              src="/images/img_savings_sprout.jpg"
-              alt="Savings garden sprout illustration"
-              className="w-full h-36 object-cover"
-              referrerPolicy="no-referrer"
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(95deg, rgba(16,32,20,0.84) 0%, rgba(16,32,20,0.56) 60%, rgba(16,32,20,0.28) 100%)',
-              }}
-            />
-            <div className="absolute inset-0 p-5 flex flex-col justify-center text-[#FFFBF2]">
-              <div className="text-xs font-bold text-[#DCEFC9]">Savings Garden</div>
-              <div className="font-display text-2xl sm:text-3xl font-semibold tabular-nums mt-0.5">
-                {CurrencyFormatter.formatPeso(totalSaved)}
-              </div>
-              <div className="text-xs text-white/85 mt-1">
-                {goals.length === 0
-                  ? 'Plant your first dream jar to watch steady growth'
-                  : `${goals.filter((g) => g.isCompleted).length} of ${goals.length} goals blossomed`}
-              </div>
-            </div>
-          </div>
-
           {goals.length === 0 ? (
-            <div className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-6 text-center space-y-3">
-              <div className="font-display text-lg font-medium text-[var(--ink)]">
-                Your Savings Garden is Ready
+            <div className="rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-5 text-center space-y-3 shadow-xs">
+              <div className="rounded-2xl overflow-hidden h-40 w-full">
+                <img
+                  src="/images/img_savings_sprout.jpg"
+                  alt="Savings garden sprout illustration"
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+              <div className="font-display text-lg font-medium text-[var(--ink)] pt-1">
+                Plant your first savings goal
               </div>
               <p className="text-xs text-[var(--muted-ink)] max-w-xs mx-auto">
-                Create goals for your Emergency Fund, travel plans, or cozy milestones—and split paychecks straight into them.
+                Save for an emergency fund, travel, or anything special.
               </p>
               <button
                 type="button"
                 onClick={onAddGoalClick}
-                className="h-11 px-5 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold cursor-pointer"
+                className="h-10 px-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold cursor-pointer hover:brightness-95 transition"
               >
-                Plant First Savings Goal
+                New Goal
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <>
+              {/* Garden Banner */}
+              <div className="relative rounded-[26px] overflow-hidden border border-[var(--outline-variant)] shadow-sm">
+                <img
+                  src="/images/img_savings_sprout.jpg"
+                  alt="Savings garden sprout illustration"
+                  className="w-full h-36 object-cover"
+                  referrerPolicy="no-referrer"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(95deg, rgba(16,32,20,0.84) 0%, rgba(16,32,20,0.56) 60%, rgba(16,32,20,0.28) 100%)',
+                  }}
+                />
+                <div className="absolute inset-0 p-5 flex flex-col justify-center text-[#FFFBF2]">
+                  <div className="text-xs font-bold text-[#DCEFC9]">Savings Garden</div>
+                  <div className="font-display text-2xl sm:text-3xl font-semibold tabular-nums mt-0.5">
+                    {CurrencyFormatter.formatPeso(totalSaved)}
+                  </div>
+                  <div className="text-xs text-white/85 mt-1">
+                    {`${goals.filter((g) => g.isCompleted).length} of ${goals.length} goals blossomed`}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {goals.map((goal) => {
                 const sw = toPastelSwatch(goal.pastelColorKey);
                 const progress =
@@ -213,6 +226,7 @@ export const SanctuaryScreen: React.FC<{
                 );
               })}
             </div>
+            </>
           )}
         </div>
       ) : (

@@ -1,43 +1,45 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Leaf, Moon, Sparkles, Sun } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Leaf, Moon, Sun } from 'lucide-react';
 import { PayCycleConfig } from '../types/models';
 import { GhibliSpiritMascot, MeadowFloatingMotes } from '../components/GhibliMotion';
 
 const CHAPTERS = [
   {
-    chapterTag: 'PROLOGUE',
-    title: 'Komorebi',
+    chapterTag: 'Prologue • Sunlit Leaves',
+    title: 'The Whispering Meadow',
     etymology: '木漏れ日 · Komorebi (ko-mo-re-bi)',
-    body: 'Sunlight gently filtering through swaying tree leaves—the small, peaceful moments that illuminate everyday life.',
-    quote:
-      'Budgeting doesn’t need harsh alarms or spreadsheets. Like dappled light on moss, quiet awareness is enough.',
+    etymologyNote:
+      'The gentle sunlight that filters through swaying tree leaves—a quiet reminder to let everyday finances breathe in peace.',
+    body: 'Beyond the cedar hills lies a quiet clearing where your pesos rest in calm order—far from hurried spreadsheets and heavy noise.',
+    quote: '“Welcome, traveler! Let’s keep your coins as calm as the breeze.”',
     image: null as string | null,
-    features: ['Offline-first privacy', 'Peso & centavo precision', 'Cozy Ghibli calm'],
+    features: [],
   },
   {
-    chapterTag: 'CHAPTER I · WALLETS',
-    title: 'Every Peso in One Clear Glade',
-    etymology: 'Banks • E-Wallets • Cash on Hand',
-    body: 'Gather your payroll bank card, GCash or Maya e-wallet, and physical cash into pastel pocket cards that update together.',
-    quote:
-      'Know what is truly safe to spend before upcoming bills arrive, with zero guesswork.',
+    chapterTag: 'Chapter I • The Wooden Desk',
+    title: 'A Pouch, A Cup of Tea',
+    etymology: '',
+    etymologyNote: '',
+    body: 'Here on the sunlit desk, every peso in your pocket, bank card, or e-wallet rests in harmony. Log salary pay or small coffees in a single breath.',
+    quote: '“Cash and digital wallets live peacefully side by side.”',
     image: '/images/img_empty_wallet.jpg',
-    features: ['Payday countdown (optional)', 'Instant wallet transfers', 'Recurring bill reminders'],
+    features: [],
   },
   {
-    chapterTag: 'CHAPTER II · SAVINGS JARS',
-    title: 'Plant Seeds & Watch Goals Blossom',
-    etymology: 'Savings Jars • Gentle Insights',
-    body: 'Split a slice of every salary deposit straight into emergency funds, trips, or quiet milestones—and watch your savings sprout.',
-    quote:
-      'See where your pesos go through soft category rings, daily rhythm bars, and Poko’s friendly notes.',
+    chapterTag: 'Chapter II • The Glass Jar',
+    title: 'Sprouts of Tomorrow',
+    etymology: '',
+    etymologyNote: '',
+    body: 'Drop by drop, modest savings gather like morning dew inside a glass jar—growing quietly into green sprouts for the journeys you dream of.',
+    quote: '“Even tiny seeds grow sturdy roots with patience.”',
     image: '/images/img_savings_sprout.jpg',
-    features: ['Paycheck goal splits', 'Monthly spending guide', 'Unlimited custom categories'],
+    features: [],
   },
   {
-    chapterTag: 'CHAPTER III · COTTAGE LANTERN',
+    chapterTag: 'Chapter III • Cottage Lantern',
     title: 'Choose Your Light',
     etymology: 'Cottage Lantern • Switch anytime above',
+    etymologyNote: '',
     body: 'Begin in sunlit Meadow Day or unwind under the cottage lantern with warm amber fireflies in Lantern Night. Your cozy ledger awaits.',
     quote: 'You can always change themes, replay this story, or customize pay cycles in Settings.',
     image: null as string | null,
@@ -70,80 +72,74 @@ export const WelcomeScreen: React.FC<{
       <MeadowFloatingMotes isLanternNight={isLanternNight} />
 
       {/* Top row */}
-      <div className="relative z-10 w-full max-w-xl flex items-center justify-between">
-        <div className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-card)]/90 border border-[var(--outline-variant)] px-3 py-1.5 shadow-xs">
-          <Leaf size={14} className="text-[var(--primary)]" />
-          <span className="text-xs font-bold text-[var(--ink)]">Komorebi Budget</span>
+      <div className="relative z-10 w-full max-w-[430px] flex items-center justify-between">
+        <div className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
+          <BookOpen size={16} className="text-[var(--primary)]" />
+          <span>Komorebi Storybook</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => completeWithTheme(isLanternNight)}
-          className="px-3.5 py-2 rounded-full text-xs font-bold text-[var(--muted-ink)] hover:text-[var(--ink)] hover:bg-[var(--surface-card)]/70 transition cursor-pointer"
-        >
-          Skip Story
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onToggleDarkMode(!isLanternNight)}
+            aria-label="Toggle theme"
+            className="w-9 h-9 rounded-full bg-[var(--surface-card)]/90 border border-[var(--outline-variant)] flex items-center justify-center shadow-xs hover:bg-[var(--surface-card)] transition cursor-pointer"
+          >
+            {isLanternNight ? (
+              <Moon size={16} className="text-[#F5BA62]" />
+            ) : (
+              <Sun size={16} className="text-[#E69D24]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => completeWithTheme(isLanternNight)}
+            className="px-3 py-1.5 rounded-full text-xs font-bold text-[var(--primary)] hover:bg-[var(--surface-card)]/70 transition cursor-pointer"
+          >
+            Skip
+          </button>
+        </div>
       </div>
 
       {/* Main Story Card */}
-      <main className="relative z-10 w-full max-w-xl my-auto py-4">
+      <main className="relative z-10 w-full max-w-[430px] my-auto py-4">
         <div className="rounded-[28px] bg-[var(--surface-card)]/95 border border-[var(--outline-variant)] shadow-xl overflow-hidden">
-          {current.image ? (
-            <div className="relative h-48 sm:h-56 w-full overflow-hidden">
-              <img
-                src={current.image}
-                alt={current.title}
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-              <span className="absolute bottom-3 left-4 rounded-full bg-black/55 backdrop-blur-xs text-[#FFF6DC] px-3 py-1 text-[11px] font-bold tracking-wider">
-                {current.chapterTag}
-              </span>
-            </div>
-          ) : (
-            <div className="relative h-44 sm:h-48 w-full overflow-hidden">
-              <img
-                src={isLanternNight ? '/images/img_lantern_banner.jpg' : '/images/img_meadow_banner.jpg'}
-                alt="Komorebi landscape"
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent flex flex-col justify-between p-4">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-black/50 backdrop-blur-xs text-[#FFF6DC] px-3 py-1 text-[11px] font-bold tracking-wider">
-                    {current.chapterTag}
-                  </span>
-                  <GhibliSpiritMascot
-                    isLanternNight={isLanternNight}
-                    mood="HAPPY"
-                    size={46}
-                  />
-                </div>
-
-                {page === 0 && (
-                  <div className="inline-flex items-center gap-1.5 self-start rounded-full bg-black/45 backdrop-blur-xs px-3 py-1 text-[11px] font-semibold text-[#FFF4D1]">
-                    <Sparkles size={12} />
-                    Crafted under sunlit leaves by Lester Bucag
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          <div className="relative h-48 sm:h-56 w-full overflow-hidden">
+            <img
+              src={
+                current.image ??
+                (isLanternNight ? '/images/img_lantern_banner.jpg' : '/images/img_meadow_banner.jpg')
+              }
+              alt={current.title}
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+            <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/40 to-transparent" />
+            <span className="absolute top-3.5 left-4 rounded-full bg-white/85 backdrop-blur-xs text-[#3B4A3F] border border-black/5 px-3 py-1 text-[11px] font-bold tracking-wide shadow-xs">
+              {current.chapterTag}
+            </span>
+          </div>
 
           <div className="p-5 sm:p-7 space-y-4">
             {page === 0 ? (
-              <div className="rounded-2xl bg-[var(--primary-container)]/55 border border-[var(--primary)]/35 p-3.5">
-                <div className="text-xs font-bold text-[var(--primary)] tracking-wide">
-                  {current.etymology}
-                </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-medium text-[var(--ink)] mt-0.5 leading-tight">
+              <>
+                <h1 className="font-display text-2xl sm:text-3xl font-medium text-[var(--ink)] leading-tight">
                   {current.title}
                 </h1>
-                <p className="text-xs text-[var(--muted-ink)] mt-1 leading-relaxed">
+                <div className="rounded-2xl bg-[var(--primary-container)]/55 border border-[var(--primary)]/35 p-3.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--primary)] tracking-wide">
+                    <Sun size={13} />
+                    {current.etymology}
+                  </div>
+                  <p className="text-xs italic text-[var(--muted-ink)] mt-1 leading-relaxed">
+                    {current.etymologyNote}
+                  </p>
+                </div>
+                <p className="text-sm text-[var(--muted-ink)] leading-relaxed">
                   {current.body}
                 </p>
-              </div>
+              </>
             ) : (
               <>
                 <div>
@@ -159,9 +155,16 @@ export const WelcomeScreen: React.FC<{
               </>
             )}
 
-            <div className="rounded-2xl bg-[var(--surface-warm)]/75 border border-[var(--outline-variant)]/60 p-3.5">
-              <p className="font-display italic text-xs text-[var(--muted-ink)] leading-relaxed">
-                “{current.quote}”
+            <div className="rounded-2xl bg-[var(--primary-container)]/35 border border-[var(--primary)]/20 p-3.5 flex items-center gap-3">
+              <div className="shrink-0">
+                <GhibliSpiritMascot
+                  isLanternNight={isLanternNight}
+                  mood="HAPPY"
+                  size={34}
+                />
+              </div>
+              <p className="font-display italic text-xs text-[var(--ink)]/85 leading-relaxed">
+                {current.quote}
               </p>
             </div>
 
@@ -230,32 +233,32 @@ export const WelcomeScreen: React.FC<{
       </main>
 
       {/* Bottom Controls */}
-      <div className="relative z-10 w-full max-w-xl flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="relative z-10 w-full max-w-[430px] flex flex-col items-center gap-4">
+        <div className="flex items-center justify-center gap-2">
           {CHAPTERS.map((_, i) => (
             <button
               key={i}
               type="button"
               aria-label={`Go to chapter ${i + 1}`}
               onClick={() => setPage(i)}
-              className={`h-2.5 rounded-full transition-all cursor-pointer ${
+              className={`h-2 rounded-full transition-all cursor-pointer ${
                 i === page
                   ? 'w-7 bg-[var(--primary)]'
-                  : 'w-2.5 bg-[var(--outline-variant)] hover:bg-[var(--outline)]'
+                  : 'w-2 bg-[var(--outline-variant)] hover:bg-[var(--outline)]'
               }`}
             />
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 w-full">
           {page > 0 && (
             <button
               type="button"
+              aria-label="Previous chapter"
               onClick={() => setPage((p) => p - 1)}
-              className="h-11 px-4 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)]/90 text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 cursor-pointer hover:border-[var(--primary)]"
+              className="h-12 w-16 shrink-0 rounded-full border border-[var(--outline-variant)] bg-[var(--surface-card)]/90 text-[var(--ink)] flex items-center justify-center cursor-pointer hover:border-[var(--primary)]"
             >
-              <ArrowLeft size={15} />
-              Back
+              <ArrowLeft size={18} />
             </button>
           )}
 
@@ -263,31 +266,41 @@ export const WelcomeScreen: React.FC<{
             <button
               type="button"
               onClick={() => setPage((p) => p + 1)}
-              className="h-11 px-5 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:brightness-95"
+              className="flex-1 h-12 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:brightness-95"
             >
               Turn the Page
-              <ArrowRight size={15} />
+              <ArrowRight size={16} />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => completeWithTheme(isLanternNight)}
-              className="h-11 px-5 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:brightness-95"
+              className="flex-1 h-12 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:brightness-95"
             >
               {isLanternNight ? (
                 <>
-                  <Moon size={15} />
+                  <Moon size={16} />
                   Light the Lantern
                 </>
               ) : (
                 <>
-                  <Leaf size={15} />
+                  <Leaf size={16} />
                   Enter the Meadow
                 </>
               )}
             </button>
           )}
         </div>
+
+        {page === 0 && (
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-card)]/70 border border-[var(--outline-variant)]/50 px-3 py-1 text-[11px] text-[var(--muted-ink)]">
+            <Leaf size={12} className="text-[var(--primary)]" />
+            <span>
+              <span className="italic">Crafted under sunlit leaves by</span>{' '}
+              <span className="font-semibold text-[var(--ink)]">Lester Bucag</span>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

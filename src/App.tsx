@@ -43,7 +43,7 @@ import { HomeMeadowScreen } from './screens/HomeMeadowScreen';
 import { CardsWalletScreen } from './screens/CardsWalletScreen';
 import { SanctuaryScreen } from './screens/SanctuaryScreen';
 import { InsightsScreen } from './screens/InsightsScreen';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
+import { OfflineIndicator } from './components/PWAComponents';
 
 type NavTab = 'HOME' | 'CARDS' | 'SANCTUARY' | 'INSIGHTS';
 
@@ -133,11 +133,10 @@ export default function App() {
 
   const moment = PayCycleCalculator.currentDayMoment();
   const topSubtitle = uiState.payCycleConfig.showPaydayCountdown
-    ? `${isLanternNight ? moment.lanternSubtitle : moment.meadowSubtitle} • ${
-        uiState.payCycleWindow.daysUntilNextPayday === 0
-          ? 'Payday Today'
-          : `${uiState.payCycleWindow.daysUntilNextPayday}d to Payday`
-      }`
+    ? `${isLanternNight ? moment.lanternSubtitle : moment.meadowSubtitle} • ${uiState.payCycleWindow.daysUntilNextPayday === 0
+      ? 'Payday Today'
+      : `${uiState.payCycleWindow.daysUntilNextPayday}d to Payday`
+    }`
     : isLanternNight
       ? moment.lanternSubtitle
       : moment.meadowSubtitle;
@@ -189,11 +188,10 @@ export default function App() {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-sm font-bold transition cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
-                      : 'text-[var(--muted-ink)] hover:bg-[var(--surface-warm)]/70 hover:text-[var(--ink)]'
-                  }`}
+                  className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-sm font-bold transition cursor-pointer whitespace-nowrap ${active
+                    ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
+                    : 'text-[var(--muted-ink)] hover:bg-[var(--surface-warm)]/70 hover:text-[var(--ink)]'
+                    }`}
                 >
                   <Icon size={18} />
                   <span>{label}</span>
@@ -242,7 +240,6 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <PWAInstallButton variant="compact" />
               <div className="md:hidden">
                 <SwingingLanternToggle
                   isLanternNight={isLanternNight}
@@ -284,6 +281,7 @@ export default function App() {
               onCardFilterChange={store.setCardFilter}
               onClearFilters={store.clearLedgerFilters}
               onOpenPayCycleSettings={() => setSettingsOpen(true)}
+              onNavigateToWallets={() => setActiveTab('CARDS')}
             />
           )}
 
@@ -348,17 +346,7 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Floating Quick Log (Meadow tab only) + Bottom Navigation Bar */}
-      {activeTab === 'HOME' && (
-        <button
-          type="button"
-          onClick={() => openTransactionSheet('EXPENSE')}
-          aria-label="Quick entry"
-          className="md:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 w-14 h-14 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] shadow-lg flex items-center justify-center active:scale-95 transition cursor-pointer"
-        >
-          <Plus size={24} />
-        </button>
-      )}
+      {/* Bottom Navigation Bar */}
 
       <nav
         aria-label="Mobile navigation"
@@ -375,18 +363,16 @@ export default function App() {
                 className="flex flex-col items-center justify-center gap-1 cursor-pointer min-h-[44px]"
               >
                 <span
-                  className={`px-4 py-1 rounded-full transition ${
-                    active
-                      ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
-                      : 'text-[var(--muted-ink)]'
-                  }`}
+                  className={`px-4 py-1 rounded-full transition ${active
+                    ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
+                    : 'text-[var(--muted-ink)]'
+                    }`}
                 >
                   <Icon size={19} />
                 </span>
                 <span
-                  className={`text-[11px] whitespace-nowrap ${
-                    active ? 'font-bold text-[var(--ink)]' : 'font-medium text-[var(--muted-ink)]'
-                  }`}
+                  className={`text-[11px] whitespace-nowrap ${active ? 'font-bold text-[var(--ink)]' : 'font-medium text-[var(--muted-ink)]'
+                    }`}
                 >
                   {label}
                 </span>

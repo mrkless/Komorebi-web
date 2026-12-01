@@ -36,12 +36,10 @@ export const PWAInstallButton: React.FC<{
             <Smartphone size={18} className="text-[var(--primary)] shrink-0" />
             <div className="min-w-0">
               <div className="text-sm font-bold text-[var(--ink)]">
-                {isIOS ? 'Add Komorebi to iPhone Home Screen' : 'Install Komorebi App'}
+                Add Komorebi to Home Screen
               </div>
               <div className="text-xs text-[var(--muted-ink)]">
-                {isIOS
-                  ? 'Launch full-screen offline from Safari'
-                  : 'Save for offline full-screen access'}
+                Save for offline full-screen access
               </div>
             </div>
           </div>
