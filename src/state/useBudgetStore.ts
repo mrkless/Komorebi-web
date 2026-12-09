@@ -43,6 +43,8 @@ export interface BudgetUiState {
   safeToSpendCentavos: number;
   currentCycleIncomeCentavos: number;
   currentCycleExpenseCentavos: number;
+  spentTodayCentavos: number;
+  thisMonthExpenseCentavos: number;
   ledgerFilter: LedgerFilterState;
   analyticsPeriod: AnalyticsPeriod;
   analyticsCardId: number | null;
@@ -154,6 +156,27 @@ export function useBudgetStore() {
 
     const safeToSpend = Math.max(0, liquidCardsTotal - upcomingBillsBeforePayday);
 
+    const startOfToday = PayCycleCalculator.startOfDay(now);
+    const spentToday = data.transactions
+      .filter(
+        (tx) =>
+          tx.type === 'EXPENSE' &&
+          tx.timestampMillis >= startOfToday &&
+          tx.timestampMillis <= endOfToday,
+      )
+      .reduce((acc, tx) => acc + tx.amountCentavos, 0);
+
+    const monthStart = PayCycleCalculator.monthStart(now);
+    const monthEnd = PayCycleCalculator.monthEnd(now);
+    const thisMonthExpense = data.transactions
+      .filter(
+        (tx) =>
+          tx.type === 'EXPENSE' &&
+          tx.timestampMillis >= monthStart &&
+          tx.timestampMillis <= monthEnd,
+      )
+      .reduce((acc, tx) => acc + tx.amountCentavos, 0);
+
     const cycleTxs = data.transactions.filter(
       (tx) => tx.timestampMillis >= window.startMillis && tx.timestampMillis <= window.endMillis,
     );
@@ -218,6 +241,8 @@ export function useBudgetStore() {
       safeToSpendCentavos: safeToSpend,
       currentCycleIncomeCentavos: cycleIncome,
       currentCycleExpenseCentavos: cycleExpense,
+      spentTodayCentavos: spentToday,
+      thisMonthExpenseCentavos: thisMonthExpense,
       ledgerFilter: filter,
       analyticsPeriod,
       analyticsCardId,
@@ -430,8 +455,16 @@ export function useBudgetStore() {
   );
 
   const contributeToGoal = useCallback(
-    (goalId: number, cardId: number, amountCentavos: number, note: string) => {
+    (goalId: number, cardId: number, amountCentavos: number, note: string): boolean => {
       const goalBefore = uiState.goals.find((g) => g.id === goalId);
+      const sourceCard = uiState.cards.find((c) => c.id === cardId);
+      if (!sourceCard || sourceCard.balanceCentavos < amountCentavos) {
+        emitToast(
+          `Not enough balance in ${sourceCard?.name ?? 'wallet'} (${CurrencyFormatter.formatPeso(Math.max(0, sourceCard?.balanceCentavos ?? 0))} available).`,
+          { mood: 'CALM' },
+        );
+        return false;
+      }
       updateData((prev) =>
         LedgerOperations.contributeToGoal(prev, goalId, cardId, amountCentavos, note),
       );
@@ -439,18 +472,38 @@ export function useBudgetStore() {
         goalBefore &&
         !goalBefore.isCompleted &&
         goalBefore.currentSavedCentavos + amountCentavos >= goalBefore.targetAmountCentavos;
+      const stageOf = (saved: number, target: number) => {
+        const r = target > 0 ? saved / target : 0;
+        if (r >= 1) return 'Full Bloom';
+        if (r >= 0.65) return 'Budding';
+        if (r >= 0.35) return 'Growing';
+        if (r >= 0.1) return 'Sprout';
+        return 'Seedling';
+      };
+      const prevStage = goalBefore
+        ? stageOf(goalBefore.currentSavedCentavos, goalBefore.targetAmountCentavos)
+        : 'Seedling';
+      const nextStage = goalBefore
+        ? stageOf(goalBefore.currentSavedCentavos + amountCentavos, goalBefore.targetAmountCentavos)
+        : 'Seedling';
       if (justCompleted && goalBefore) {
-        emitToast(`${goalBefore.name} reached 100%! Well nurtured.`, {
+        emitToast(`${goalBefore.name} reached Full Bloom! Well nurtured.`, {
+          isCelebration: true,
+          mood: 'HAPPY',
+        });
+      } else if (goalBefore && nextStage !== prevStage) {
+        emitToast(`Watered ${goalBefore.name} — grew to ${nextStage}!`, {
           isCelebration: true,
           mood: 'HAPPY',
         });
       } else {
-        emitToast(`Saved ${CurrencyFormatter.formatPeso(amountCentavos)} to goal`, {
+        emitToast(`Watered goal with ${CurrencyFormatter.formatPeso(amountCentavos)}`, {
           mood: 'HAPPY',
         });
       }
+      return true;
     },
-    [uiState.goals, updateData, emitToast],
+    [uiState.goals, uiState.cards, updateData, emitToast],
   );
 
   const withdrawFromGoal = useCallback(
@@ -498,9 +551,22 @@ export function useBudgetStore() {
   );
 
   const postRecurringNow = useCallback(
-    (ruleId: number) => {
-      updateData((prev) => LedgerOperations.postRecurringRuleNow(prev, ruleId));
-      emitToast('Posted scheduled entry', { mood: 'HAPPY' });
+    (
+      ruleId: number,
+      overrides?: {
+        cardId?: number;
+        amountCentavos?: number;
+        timestampMillis?: number;
+        note?: string;
+      },
+    ) => {
+      updateData((prev) => LedgerOperations.postRecurringRuleNow(prev, ruleId, overrides));
+      emitToast(
+        overrides?.amountCentavos
+          ? `Paid ${CurrencyFormatter.formatPeso(overrides.amountCentavos)}`
+          : 'Posted scheduled entry',
+        { mood: 'HAPPY' },
+      );
     },
     [updateData, emitToast],
   );

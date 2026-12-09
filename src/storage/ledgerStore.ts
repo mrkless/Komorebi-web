@@ -35,10 +35,11 @@ export function defaultEmployeeCategories(startId = 1): Category[] {
     { name: 'Family Support', type: 'EXPENSE', iconKey: 'FAMILY', pastelColorKey: 'SAKURA_BLUSH', isDefault: true, sortOrder: 10 },
     { name: 'Shopping', type: 'EXPENSE', iconKey: 'SHOPPING', pastelColorKey: 'LAVENDER_DEW', isDefault: true, sortOrder: 11 },
     { name: 'Leisure & Films', type: 'EXPENSE', iconKey: 'LEISURE', pastelColorKey: 'SKY_BREEZE', isDefault: true, sortOrder: 12 },
-    { name: 'Paycheck Salary', type: 'INCOME', iconKey: 'SALARY', pastelColorKey: 'SAGE_MIST', isDefault: true, sortOrder: 20 },
-    { name: 'Bonus & 13th Month', type: 'INCOME', iconKey: 'BONUS', pastelColorKey: 'BUTTERCREAM', isDefault: true, sortOrder: 21 },
+    { name: 'Allowance', type: 'INCOME', iconKey: 'WALLET', pastelColorKey: 'SAGE_MIST', isDefault: true, sortOrder: 18 },
+    { name: 'Card Top-Up / Refund', type: 'INCOME', iconKey: 'SPARKLE', pastelColorKey: 'SKY_BREEZE', isDefault: true, sortOrder: 19 },
+    { name: 'Gift & Cash-In', type: 'INCOME', iconKey: 'BONUS', pastelColorKey: 'PEACH_HONEY', isDefault: true, sortOrder: 20 },
+    { name: 'Salary', type: 'INCOME', iconKey: 'SALARY', pastelColorKey: 'BUTTERCREAM', isDefault: true, sortOrder: 21 },
     { name: 'Side Hustle', type: 'INCOME', iconKey: 'FREELANCE', pastelColorKey: 'SEAFOAM_MINT', isDefault: true, sortOrder: 22 },
-    { name: 'Card Top-Up / Refund', type: 'INCOME', iconKey: 'WALLET', pastelColorKey: 'SKY_BREEZE', isDefault: true, sortOrder: 23 },
   ];
   return defs.map((c, idx) => ({ ...c, id: startId + idx }));
 }
@@ -81,13 +82,37 @@ export function loadLedgerData(): PersistedLedgerData {
     }
     const parsed = JSON.parse(raw) as Partial<PersistedLedgerData>;
     const defaults = createInitialLedgerData();
-    const categories =
+    const loadedCategories =
       Array.isArray(parsed.categories) && parsed.categories.length > 0
         ? parsed.categories
         : defaults.categories;
+    let nextIdCounter = typeof parsed.nextId === 'number' ? parsed.nextId : 1000;
+    const categories = [...loadedCategories];
+    if (!categories.some((c) => c.type === 'INCOME' && c.name.toLowerCase() === 'allowance')) {
+      categories.push({
+        id: nextIdCounter++,
+        name: 'Allowance',
+        type: 'INCOME',
+        iconKey: 'WALLET',
+        pastelColorKey: 'SAGE_MIST',
+        isDefault: true,
+        sortOrder: 18,
+      });
+    }
+    if (!categories.some((c) => c.type === 'INCOME' && c.name.toLowerCase().includes('gift'))) {
+      categories.push({
+        id: nextIdCounter++,
+        name: 'Gift & Cash-In',
+        type: 'INCOME',
+        iconKey: 'BONUS',
+        pastelColorKey: 'PEACH_HONEY',
+        isDefault: true,
+        sortOrder: 20,
+      });
+    }
     const cards = Array.isArray(parsed.cards) ? parsed.cards : defaults.cards;
     return {
-      nextId: typeof parsed.nextId === 'number' ? parsed.nextId : 1000,
+      nextId: nextIdCounter,
       cards,
       categories,
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
@@ -300,6 +325,9 @@ export const LedgerOperations = {
       const goal = goals.find((g) => g.id === split.goalId);
       if (!goal) continue;
       if (deduct) {
+        const currentCardBalance =
+          cards.find((c) => c.id === params.cardId)?.balanceCentavos ?? 0;
+        if (currentCardBalance < split.amountCentavos) continue;
         cards = adjustCardBalance(cards, params.cardId, -split.amountCentavos);
       }
       const newSaved = goal.currentSavedCentavos + split.amountCentavos;
@@ -473,6 +501,8 @@ export const LedgerOperations = {
     if (amountCentavos <= 0) return state;
     const goal = state.goals.find((g) => g.id === goalId);
     if (!goal) return state;
+    const card = state.cards.find((c) => c.id === cardId);
+    if (!card || card.balanceCentavos < amountCentavos) return state;
     const id = state.nextId;
     const newSaved = goal.currentSavedCentavos + amountCentavos;
     const tx: LedgerTransaction = {
@@ -587,19 +617,35 @@ export const LedgerOperations = {
     };
   },
 
-  postRecurringRuleNow(state: PersistedLedgerData, ruleId: number): PersistedLedgerData {
+  postRecurringRuleNow(
+    state: PersistedLedgerData,
+    ruleId: number,
+    overrides?: {
+      cardId?: number;
+      amountCentavos?: number;
+      timestampMillis?: number;
+      note?: string;
+    },
+  ): PersistedLedgerData {
     const rule = state.recurringRules.find((r) => r.id === ruleId);
     if (!rule) return state;
+    const resolvedAmount = overrides?.amountCentavos ?? rule.amountCentavos;
+    if (resolvedAmount <= 0) return state;
+    const resolvedCardId = overrides?.cardId ?? rule.cardId;
+    const resolvedTimestamp = overrides?.timestampMillis ?? Date.now();
+    const trimmedExtra = overrides?.note?.trim() ?? '';
+    const resolvedNote = trimmedExtra ? `${rule.title} • ${trimmedExtra}` : rule.title;
+
     const id = state.nextId;
-    const delta = rule.type === 'INCOME' ? rule.amountCentavos : -rule.amountCentavos;
+    const delta = rule.type === 'INCOME' ? resolvedAmount : -resolvedAmount;
     const tx: LedgerTransaction = {
       id,
       type: rule.type,
-      amountCentavos: rule.amountCentavos,
-      cardId: rule.cardId,
+      amountCentavos: resolvedAmount,
+      cardId: resolvedCardId,
       categoryId: rule.categoryId ?? null,
-      note: rule.title,
-      timestampMillis: Date.now(),
+      note: resolvedNote,
+      timestampMillis: resolvedTimestamp,
       recurringRuleId: rule.id,
       isPaycheck: rule.type === 'INCOME',
     };
@@ -613,7 +659,7 @@ export const LedgerOperations = {
     return {
       ...state,
       nextId: id + 1,
-      cards: adjustCardBalance(state.cards, rule.cardId, delta),
+      cards: adjustCardBalance(state.cards, resolvedCardId, delta),
       transactions: [tx, ...state.transactions].sort(
         (a, b) => b.timestampMillis - a.timestampMillis,
       ),

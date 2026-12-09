@@ -5,6 +5,7 @@ import {
   Home,
   Leaf,
   Plus,
+  ReceiptText,
   Settings,
   Sprout,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ import {
   CategoryEditorDialog,
   CategoryManagerSheet,
   GoalContributionDialog,
+  PayBillSheet,
   PayCycleSettingsSheet,
   RecurringRuleEditorSheet,
   SavingsGoalEditorSheet,
@@ -41,15 +43,25 @@ import {
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { HomeMeadowScreen } from './screens/HomeMeadowScreen';
 import { CardsWalletScreen } from './screens/CardsWalletScreen';
+import { BillPreset, BillsScreen } from './screens/BillsScreen';
 import { SanctuaryScreen } from './screens/SanctuaryScreen';
 import { InsightsScreen } from './screens/InsightsScreen';
 import { OfflineIndicator } from './components/PWAComponents';
 
-type NavTab = 'HOME' | 'CARDS' | 'SANCTUARY' | 'INSIGHTS';
+type NavTab = 'CARDS' | 'BILLS' | 'HOME' | 'SANCTUARY' | 'INSIGHTS';
 
-const NAV_ITEMS: { key: NavTab; label: string; Icon: React.FC<{ size?: number }> }[] = [
+const MOBILE_NAV_ITEMS: { key: NavTab; label: string; Icon: React.FC<{ size?: number }> }[] = [
+  { key: 'CARDS', label: 'Wallets', Icon: CreditCard },
+  { key: 'BILLS', label: 'Bills', Icon: ReceiptText },
+  { key: 'HOME', label: 'Meadow', Icon: Home },
+  { key: 'SANCTUARY', label: 'Goals', Icon: Sprout },
+  { key: 'INSIGHTS', label: 'Insights', Icon: BarChart3 },
+];
+
+const SIDEBAR_NAV_ITEMS: { key: NavTab; label: string; Icon: React.FC<{ size?: number }> }[] = [
   { key: 'HOME', label: 'Meadow', Icon: Home },
   { key: 'CARDS', label: 'Wallets', Icon: CreditCard },
+  { key: 'BILLS', label: 'Bills', Icon: ReceiptText },
   { key: 'SANCTUARY', label: 'Goals', Icon: Sprout },
   { key: 'INSIGHTS', label: 'Insights', Icon: BarChart3 },
 ];
@@ -65,6 +77,7 @@ export default function App() {
   const [txSheetOpen, setTxSheetOpen] = useState(false);
   const [txInitialMode, setTxInitialMode] = useState<TransactionType>('EXPENSE');
   const [txInitialCardId, setTxInitialCardId] = useState<number | null>(null);
+  const [txLockToCard, setTxLockToCard] = useState(false);
   const [editingTx, setEditingTx] = useState<LedgerTransaction | null>(null);
 
   const [cardSheetOpen, setCardSheetOpen] = useState(false);
@@ -81,9 +94,12 @@ export default function App() {
   const [goalEditorOpen, setGoalEditorOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
   const [contribGoal, setContribGoal] = useState<SavingsGoal | null>(null);
+  const [wateringGoalId, setWateringGoalId] = useState<number | null>(null);
 
   const [ruleEditorOpen, setRuleEditorOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
+  const [rulePreset, setRulePreset] = useState<BillPreset | null>(null);
+  const [payingRule, setPayingRule] = useState<RecurringRule | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -91,9 +107,11 @@ export default function App() {
     mode: TransactionType,
     cardId: number | null = null,
     existing: LedgerTransaction | null = null,
+    lockToCard = false,
   ) => {
     setTxInitialMode(mode);
     setTxInitialCardId(cardId);
+    setTxLockToCard(lockToCard);
     setEditingTx(existing);
     setTxSheetOpen(true);
   };
@@ -132,14 +150,7 @@ export default function App() {
   }
 
   const moment = PayCycleCalculator.currentDayMoment();
-  const topSubtitle = uiState.payCycleConfig.showPaydayCountdown
-    ? `${isLanternNight ? moment.lanternSubtitle : moment.meadowSubtitle} • ${uiState.payCycleWindow.daysUntilNextPayday === 0
-      ? 'Payday Today'
-      : `${uiState.payCycleWindow.daysUntilNextPayday}d to Payday`
-    }`
-    : isLanternNight
-      ? moment.lanternSubtitle
-      : moment.meadowSubtitle;
+  const topSubtitle = isLanternNight ? moment.lanternSubtitle : moment.meadowSubtitle;
 
   return (
     <div
@@ -150,7 +161,11 @@ export default function App() {
       className="relative min-h-screen w-full text-[var(--ink)] flex flex-col md:flex-row"
     >
       <LanternLampGlowBackdrop isLanternNight={isLanternNight} />
-      <MeadowFloatingMotes isLanternNight={isLanternNight} className="fixed inset-0 z-0 opacity-45" />
+      <MeadowFloatingMotes
+        isLanternNight={isLanternNight}
+        variant="fullscreen"
+        className={`fixed inset-0 z-40 pointer-events-none ${isLanternNight ? 'opacity-85' : 'opacity-75'}`}
+      />
 
       {/* Desktop Left Sanctuary Sidebar */}
       <aside className="hidden md:flex md:flex-col md:w-64 md:shrink-0 md:sticky md:top-0 md:h-screen z-20 border-r border-[var(--outline-variant)]/70 bg-[var(--surface-card)]/85 backdrop-blur-md p-5 justify-between">
@@ -181,7 +196,7 @@ export default function App() {
           </button>
 
           <nav aria-label="Primary navigation" className="space-y-1.5">
-            {NAV_ITEMS.map(({ key, label, Icon }) => {
+            {SIDEBAR_NAV_ITEMS.map(({ key, label, Icon }) => {
               const active = activeTab === key;
               return (
                 <button
@@ -228,10 +243,10 @@ export default function App() {
       {/* Main Content Column */}
       <div className="relative z-10 flex-1 flex flex-col min-w-0">
         {/* Top Sticky Header */}
-        <header className="sticky top-0 z-30 border-b border-[var(--outline-variant)]/60 bg-[var(--bg)]/85 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+        <header className="sticky top-0 z-30 bg-[var(--bg)]/70 backdrop-blur-md pt-[env(safe-area-inset-top)]">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-medium text-[var(--ink)] leading-tight truncate">
+              <h1 className="font-display text-2xl font-medium text-[var(--ink)] leading-tight truncate">
                 Komorebi
               </h1>
               <p className="text-[11px] sm:text-xs font-semibold text-[var(--muted-ink)] truncate">
@@ -251,7 +266,7 @@ export default function App() {
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 aria-label="Open Sanctuary Settings"
-                className="w-11 h-11 rounded-full bg-[var(--surface-card)]/90 border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] hover:border-[var(--primary)] transition cursor-pointer"
+                className="w-11 h-11 rounded-full bg-[var(--surface-card)]/95 border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] shadow-xs hover:border-[var(--primary)] transition cursor-pointer"
               >
                 <Settings size={18} />
               </button>
@@ -260,7 +275,7 @@ export default function App() {
         </header>
 
         {/* Scrollable Screen Body */}
-        <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10">
+        <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-3.5 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10">
           {activeTab === 'HOME' && (
             <HomeMeadowScreen
               uiState={uiState}
@@ -268,7 +283,8 @@ export default function App() {
               onAddIncomeClick={() => openTransactionSheet('INCOME')}
               onAddExpenseClick={() => openTransactionSheet('EXPENSE')}
               onTransferClick={() => openTransactionSheet('TRANSFER')}
-              onGoalClick={(g) => setContribGoal(g)}
+              onNavigateToBills={() => setActiveTab('BILLS')}
+              onGoalClick={() => setActiveTab('SANCTUARY')}
               onAddGoalClick={() => {
                 setEditingGoal(null);
                 setGoalEditorOpen(true);
@@ -300,18 +316,46 @@ export default function App() {
                 setEditingCard(card);
                 setCardSheetOpen(true);
               }}
-              onDepositToCardClick={(card) => openTransactionSheet('INCOME', card.id)}
-              onTransferFromCardClick={(card) => openTransactionSheet('TRANSFER', card.id)}
+              onDepositToCardClick={(card) => openTransactionSheet('INCOME', card.id, null, true)}
+              onTransferFromCardClick={(card) => openTransactionSheet('TRANSFER', card.id, null, true)}
+            />
+          )}
+
+          {activeTab === 'BILLS' && (
+            <BillsScreen
+              recurringRules={uiState.recurringRules}
+              pendingConfirmationRules={uiState.pendingConfirmationRules}
+              transactions={uiState.transactions}
+              cards={uiState.cards}
+              categories={uiState.categories}
+              payCycleWindow={uiState.payCycleWindow}
+              isLanternNight={isLanternNight}
+              onAddBillClick={(preset) => {
+                setEditingRule(null);
+                setRulePreset(preset ?? null);
+                setRuleEditorOpen(true);
+              }}
+              onEditRuleClick={(rule) => {
+                setEditingRule(rule);
+                setRulePreset(null);
+                setRuleEditorOpen(true);
+              }}
+              onToggleRuleActive={store.toggleRecurringRule}
+              onPostRuleNow={(ruleId) => {
+                const target = uiState.recurringRules.find((r) => r.id === ruleId);
+                if (target) setPayingRule(target);
+              }}
+              onSkipRule={store.skipRecurringCycle}
+              onTransactionClick={(tx) => openTransactionSheet(tx.type, tx.cardId, tx)}
             />
           )}
 
           {activeTab === 'SANCTUARY' && (
             <SanctuaryScreen
               goals={uiState.goals}
-              recurringRules={uiState.recurringRules}
               cards={uiState.cards}
-              categories={uiState.categories}
               isLanternNight={isLanternNight}
+              wateringGoalId={wateringGoalId}
               onAddGoalClick={() => {
                 setEditingGoal(null);
                 setGoalEditorOpen(true);
@@ -321,16 +365,6 @@ export default function App() {
                 setGoalEditorOpen(true);
               }}
               onContributeGoalClick={(goal) => setContribGoal(goal)}
-              onAddRuleClick={() => {
-                setEditingRule(null);
-                setRuleEditorOpen(true);
-              }}
-              onEditRuleClick={(rule) => {
-                setEditingRule(rule);
-                setRuleEditorOpen(true);
-              }}
-              onToggleRuleActive={store.toggleRecurringRule}
-              onPostRuleNow={store.postRecurringNow}
             />
           )}
 
@@ -347,32 +381,63 @@ export default function App() {
       </div>
 
       {/* Bottom Navigation Bar */}
-
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--outline-variant)] bg-[var(--surface-card)]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--outline-variant)]/75 bg-[var(--surface-card)]/96 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-8px_rgba(30,40,30,0.08)]"
       >
-        <div className="grid grid-cols-4 h-18 max-w-lg mx-auto px-2">
-          {NAV_ITEMS.map(({ key, label, Icon }) => {
+        <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1.5 items-end pb-1.5">
+          {MOBILE_NAV_ITEMS.map(({ key, label, Icon }) => {
             const active = activeTab === key;
+            const isCenterMeadow = key === 'HOME';
+            if (isCenterMeadow) {
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key)}
+                  className="flex flex-col items-center justify-end gap-0.5 cursor-pointer min-h-[44px]"
+                >
+                  <span
+                    className={`w-12 h-11 rounded-[16px] -mt-3.5 flex items-center justify-center transition-all ${
+                      active
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-[0_4px_12px_-3px_rgba(62,111,73,0.4)]'
+                        : 'bg-[#E1F3DD] dark:bg-[#27392A] text-[var(--on-primary-container)] border border-[#BBDAB4] dark:border-[#426047] shadow-xs'
+                    }`}
+                  >
+                    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor">
+                      <path d="M12 3.2 3.5 10.4a1 1 0 0 0-.35.76V19.5A1.5 1.5 0 0 0 4.65 21h4.6a.75.75 0 0 0 .75-.75v-4.5c0-.69.56-1.25 1.25-1.25h1.5c.69 0 1.25.56 1.25 1.25v4.5c0 .41.34.75.75.75h4.6a1.5 1.5 0 0 0 1.5-1.5v-8.34a1 1 0 0 0-.35-.76L12 3.2Z" />
+                    </svg>
+                  </span>
+                  <span
+                    className={`text-[11px] whitespace-nowrap leading-tight ${
+                      active ? 'font-bold text-[var(--primary)]' : 'font-semibold text-[var(--muted-ink)]'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </button>
+              );
+            }
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className="flex flex-col items-center justify-center gap-1 cursor-pointer min-h-[44px]"
+                className="flex flex-col items-center justify-center gap-0.5 cursor-pointer min-h-[44px]"
               >
                 <span
-                  className={`px-4 py-1 rounded-full transition ${active
-                    ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
-                    : 'text-[var(--muted-ink)]'
-                    }`}
+                  className={`px-3 py-1 rounded-full transition ${
+                    active
+                      ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
+                      : 'text-[var(--muted-ink)]'
+                  }`}
                 >
                   <Icon size={19} />
                 </span>
                 <span
-                  className={`text-[11px] whitespace-nowrap ${active ? 'font-bold text-[var(--ink)]' : 'font-medium text-[var(--muted-ink)]'
-                    }`}
+                  className={`text-[11px] whitespace-nowrap leading-tight ${
+                    active ? 'font-bold text-[var(--ink)]' : 'font-medium text-[var(--muted-ink)]'
+                  }`}
                 >
                   {label}
                 </span>
@@ -387,6 +452,7 @@ export default function App() {
         open={txSheetOpen}
         initialMode={txInitialMode}
         initialCardId={txInitialCardId}
+        lockToCard={txLockToCard}
         editingTransaction={editingTx}
         cards={uiState.cards}
         categories={uiState.categories}
@@ -444,18 +510,39 @@ export default function App() {
         goal={contribGoal}
         cards={uiState.cards}
         onDismiss={() => setContribGoal(null)}
-        onContribute={store.contributeToGoal}
+        onContribute={(goalId, cardId, amountCentavos, note) => {
+          const ok = store.contributeToGoal(goalId, cardId, amountCentavos, note);
+          if (ok) {
+            setWateringGoalId(goalId);
+            window.setTimeout(() => {
+              setWateringGoalId((cur) => (cur === goalId ? null : cur));
+            }, 1800);
+          }
+        }}
         onWithdraw={store.withdrawFromGoal}
       />
 
       <RecurringRuleEditorSheet
         open={ruleEditorOpen}
         editingRule={editingRule}
+        initialPreset={rulePreset}
         cards={uiState.cards}
         categories={uiState.categories}
-        onDismiss={() => setRuleEditorOpen(false)}
+        onDismiss={() => {
+          setRuleEditorOpen(false);
+          setRulePreset(null);
+        }}
         onSave={store.saveRecurringRule}
         onDelete={store.deleteRecurringRule}
+      />
+
+      <PayBillSheet
+        open={payingRule !== null}
+        rule={payingRule}
+        cards={uiState.cards}
+        categories={uiState.categories}
+        onDismiss={() => setPayingRule(null)}
+        onConfirmPay={(ruleId, params) => store.postRecurringNow(ruleId, params)}
       />
 
       <PayCycleSettingsSheet

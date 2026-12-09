@@ -61,7 +61,13 @@ export type PastelColorKey =
   | 'LAVENDER_DEW'
   | 'PEACH_HONEY'
   | 'SEAFOAM_MINT'
-  | 'CLAY_TERRACOTTA';
+  | 'CLAY_TERRACOTTA'
+  | 'MATCHA_MOSS'
+  | 'PERIWINKLE_CLOUD'
+  | 'ROSE_QUARTZ'
+  | 'LEMON_CHIFFON'
+  | 'MISTY_TEAL'
+  | 'APRICOT_SUNSET';
 
 export interface PastelSwatchColors {
   key: PastelColorKey;
@@ -146,16 +152,76 @@ export const PASTEL_SWATCHES: Record<PastelColorKey, PastelSwatchColors> = {
     pillInk: '#3A2114',
     chartFill: '#B68062',
   },
+  MATCHA_MOSS: {
+    key: 'MATCHA_MOSS',
+    label: 'Matcha Moss',
+    gradientStart: '#DCE9C5',
+    gradientEnd: '#C2D89D',
+    pillBg: '#DFECC9',
+    pillInk: '#233312',
+    chartFill: '#7BA652',
+  },
+  PERIWINKLE_CLOUD: {
+    key: 'PERIWINKLE_CLOUD',
+    label: 'Periwinkle Cloud',
+    gradientStart: '#D7E1FA',
+    gradientEnd: '#B9CAEE',
+    pillBg: '#DCE5FC',
+    pillInk: '#1B284D',
+    chartFill: '#6E87CC',
+  },
+  ROSE_QUARTZ: {
+    key: 'ROSE_QUARTZ',
+    label: 'Rose Berry',
+    gradientStart: '#F7D5E4',
+    gradientEnd: '#EAB4CC',
+    pillBg: '#F8D8E6',
+    pillInk: '#4A1830',
+    chartFill: '#C96E97',
+  },
+  LEMON_CHIFFON: {
+    key: 'LEMON_CHIFFON',
+    label: 'Lemon Chiffon',
+    gradientStart: '#FCF3C7',
+    gradientEnd: '#F2E294',
+    pillBg: '#FDF4CC',
+    pillInk: '#3E3208',
+    chartFill: '#D1B445',
+  },
+  MISTY_TEAL: {
+    key: 'MISTY_TEAL',
+    label: 'Misty Teal',
+    gradientStart: '#CDEAEF',
+    gradientEnd: '#A7D6DE',
+    pillBg: '#D2EDF1',
+    pillInk: '#10343B',
+    chartFill: '#4F9CA8',
+  },
+  APRICOT_SUNSET: {
+    key: 'APRICOT_SUNSET',
+    label: 'Apricot Dawn',
+    gradientStart: '#FCD8C7',
+    gradientEnd: '#F0B59B',
+    pillBg: '#FCDCCD',
+    pillInk: '#471E0D',
+    chartFill: '#D67B56',
+  },
 };
 
 export const PASTEL_COLOR_KEYS: PastelColorKey[] = [
   'SAGE_MIST',
-  'SKY_BREEZE',
-  'BUTTERCREAM',
-  'SAKURA_BLUSH',
-  'LAVENDER_DEW',
-  'PEACH_HONEY',
+  'MATCHA_MOSS',
   'SEAFOAM_MINT',
+  'MISTY_TEAL',
+  'SKY_BREEZE',
+  'PERIWINKLE_CLOUD',
+  'LAVENDER_DEW',
+  'BUTTERCREAM',
+  'LEMON_CHIFFON',
+  'PEACH_HONEY',
+  'APRICOT_SUNSET',
+  'SAKURA_BLUSH',
+  'ROSE_QUARTZ',
   'CLAY_TERRACOTTA',
 ];
 
@@ -261,6 +327,49 @@ export interface LedgerTransaction {
   isPaycheck: boolean;
 }
 
+export type PlantType =
+  | 'SUNFLOWER'
+  | 'LOTUS'
+  | 'TULIP'
+  | 'LAVENDER'
+  | 'DAISY'
+  | 'SAKURA'
+  | 'BONSAI'
+  | 'PINE'
+  | 'MAPLE'
+  | 'OLIVE'
+  | 'FERN';
+
+export const FLOWER_PLANT_TYPES: PlantType[] = [
+  'SUNFLOWER',
+  'LOTUS',
+  'TULIP',
+  'LAVENDER',
+  'DAISY',
+];
+
+export const TREE_PLANT_TYPES: PlantType[] = [
+  'SAKURA',
+  'BONSAI',
+  'PINE',
+  'MAPLE',
+  'OLIVE',
+];
+
+export const PLANT_TYPE_LABELS: Record<PlantType, string> = {
+  SUNFLOWER: 'Sunflower',
+  LOTUS: 'Lotus',
+  TULIP: 'Tulip',
+  LAVENDER: 'Lavender',
+  DAISY: 'Daisy',
+  SAKURA: 'Sakura Tree',
+  BONSAI: 'Cozy Bonsai',
+  PINE: 'Cedar Pine',
+  MAPLE: 'Autumn Maple',
+  OLIVE: 'Olive Tree',
+  FERN: 'Meadow Fern',
+};
+
 export interface SavingsGoal {
   id: number;
   name: string;
@@ -270,10 +379,13 @@ export interface SavingsGoal {
   linkedCardId?: number | null;
   iconKey: IconKey | string;
   pastelColorKey: PastelColorKey | string;
+  plantType?: PlantType;
   targetDateMillis?: number | null;
   isCompleted: boolean;
   createdAtMillis: number;
 }
+
+export type BillKind = 'COMMON' | 'UTILITY' | 'SUBSCRIPTION' | 'INSTALLMENT';
 
 export interface RecurringRule {
   id: number;
@@ -282,6 +394,9 @@ export interface RecurringRule {
   amountCentavos: number;
   cardId: number;
   categoryId?: number | null;
+  billKind?: BillKind;
+  isVariableAmount?: boolean;
+  pastelColorKey?: PastelColorKey | string;
   frequency: RecurringFrequency;
   dayOfMonthPrimary: number;
   dayOfMonthSecondary?: number | null;

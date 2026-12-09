@@ -4,33 +4,41 @@ import {
   Bell,
   BookOpen,
   Calendar,
-  ChevronDown,
-  ChevronUp,
+  Check,
+  CreditCard,
+  Droplet,
   FolderOpen,
-  Heart,
+  Landmark,
   Minus,
   Moon,
   Pencil,
   Plus,
-  Sparkles,
+  ReceiptText,
+  RefreshCw,
+  RotateCcw,
+  Smartphone,
+  Sprout,
+  Sun,
   Trash2,
+  Wallet,
+  Zap,
 } from 'lucide-react';
 import {
   BankCard,
+  BillKind,
   Category,
   CategoryType,
+  FLOWER_PLANT_TYPES,
   ICON_KEYS,
   IconKey,
-  PASTEL_COLOR_KEYS,
-  PAY_CYCLE_TYPE_LABELS,
+  PLANT_TYPE_LABELS,
   PayCycleConfig,
-  PayCycleType,
   PastelColorKey,
-  RECURRING_FREQUENCY_LABELS,
+  PlantType,
   RecurringFrequency,
   RecurringRule,
   SavingsGoal,
-  TransactionType,
+  TREE_PLANT_TYPES,
   toPastelSwatch,
 } from '../types/models';
 import { CurrencyFormatter } from '../domain/currencyFormatter';
@@ -38,73 +46,13 @@ import { PayCycleCalculator } from '../domain/payCycleCalculator';
 import { IconBadgeGlyph } from './IconResolver';
 import { ModalContainer } from './ModalContainer';
 import { PWAInstallButton } from './PWAComponents';
-
-// JS Date.getDay() mapping: Mon=1 .. Sat=6, Sun=0
-const WEEKDAY_CHOICES: { label: string; jsDow: number }[] = [
-  { label: 'Mon', jsDow: 1 },
-  { label: 'Tue', jsDow: 2 },
-  { label: 'Wed', jsDow: 3 },
-  { label: 'Thu', jsDow: 4 },
-  { label: 'Fri', jsDow: 5 },
-  { label: 'Sat', jsDow: 6 },
-  { label: 'Sun', jsDow: 0 },
-];
-
-function toDateInputValue(millis: number): string {
-  const d = new Date(millis);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function fromDateInputValue(dateStr: string): number | null {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
-}
-
-const StepperNumber: React.FC<{
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  suffix?: string;
-  disabled?: boolean;
-  onChange: (val: number) => void;
-}> = ({ label, value, min, max, suffix = '', disabled = false, onChange }) => (
-  <div
-    className={`flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-warm)]/65 px-3.5 py-2.5 ${
-      disabled ? 'opacity-50' : ''
-    }`}
-  >
-    <span className="text-xs font-bold text-[var(--ink)]">{label}</span>
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        disabled={disabled || value <= min}
-        onClick={() => onChange(Math.max(min, value - 1))}
-        className="w-8 h-8 rounded-full bg-[var(--surface-card)] border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-        aria-label={`Decrease ${label}`}
-      >
-        <Minus size={14} />
-      </button>
-      <span className="min-w-[44px] text-center text-sm font-bold tabular-nums text-[var(--ink)]">
-        {value}
-        {suffix}
-      </span>
-      <button
-        type="button"
-        disabled={disabled || value >= max}
-        onClick={() => onChange(Math.min(max, value + 1))}
-        className="w-8 h-8 rounded-full bg-[var(--surface-card)] border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-        aria-label={`Increase ${label}`}
-      >
-        <Plus size={14} />
-      </button>
-    </div>
-  </div>
-);
+import {
+  GhibliSpiritMascot,
+  PastelColorSlider,
+  PlantPotIllustration,
+  getPlantGrowthStage,
+} from './GhibliMotion';
+import { CozyCalendarPicker } from './TransactionAndCardSheets';
 
 // ---------------------------------------------------------------------------
 // Category Editor Dialog & Manager Sheet
@@ -194,30 +142,11 @@ export const CategoryEditorDialog: React.FC<{
           ))}
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Pastel Color
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {PASTEL_COLOR_KEYS.map((k) => {
-              const sw = toPastelSwatch(k);
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  title={sw.label}
-                  onClick={() => setColorKey(k)}
-                  style={{ backgroundColor: sw.pillBg }}
-                  className={`w-8 h-8 rounded-full border cursor-pointer transition ${
-                    colorKey === k
-                      ? 'ring-2 ring-offset-2 ring-[var(--primary)] border-[var(--primary)] scale-110'
-                      : 'border-[var(--outline-variant)]'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </div>
+        <PastelColorSlider
+          label="Pastel Color"
+          value={colorKey}
+          onChange={setColorKey}
+        />
 
         <div>
           <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
@@ -260,6 +189,7 @@ export const CategoryEditorDialog: React.FC<{
     </ModalContainer>
   );
 };
+
 
 export const CategoryManagerSheet: React.FC<{
   open: boolean;
@@ -347,16 +277,16 @@ export const CategoryManagerSheet: React.FC<{
 export const SavingsGoalEditorSheet: React.FC<{
   open: boolean;
   editingGoal: SavingsGoal | null;
-  cards: BankCard[];
+  cards?: BankCard[];
   onDismiss: () => void;
   onSave: (goal: Omit<SavingsGoal, 'id'> & { id?: number }) => void;
   onDelete: (goalId: number) => void;
-}> = ({ open, editingGoal, cards, onDismiss, onSave, onDelete }) => {
+}> = ({ open, editingGoal, onDismiss, onSave, onDelete }) => {
   const [name, setName] = useState('');
   const [targetInput, setTargetInput] = useState('');
   const [monthlyInput, setMonthlyInput] = useState('');
-  const [linkedCardId, setLinkedCardId] = useState<number | null>(cards[0]?.id ?? null);
   const [colorKey, setColorKey] = useState<PastelColorKey>('SAGE_MIST');
+  const [plantType, setPlantType] = useState<PlantType>('SUNFLOWER');
 
   useEffect(() => {
     if (!open) return;
@@ -368,16 +298,16 @@ export const SavingsGoalEditorSheet: React.FC<{
           ? CurrencyFormatter.formatCentavosToInput(editingGoal.monthlyTargetCentavos)
           : '',
       );
-      setLinkedCardId(editingGoal.linkedCardId ?? cards[0]?.id ?? null);
       setColorKey((editingGoal.pastelColorKey as PastelColorKey) || 'SAGE_MIST');
+      setPlantType(editingGoal.plantType ?? 'SUNFLOWER');
     } else {
       setName('');
       setTargetInput('');
       setMonthlyInput('');
-      setLinkedCardId(cards[0]?.id ?? null);
       setColorKey('SAGE_MIST');
+      setPlantType('SUNFLOWER');
     }
-  }, [open, editingGoal, cards]);
+  }, [open, editingGoal]);
 
   const targetCentavos = CurrencyFormatter.parsePesoToCentavos(targetInput) ?? 0;
 
@@ -391,9 +321,10 @@ export const SavingsGoalEditorSheet: React.FC<{
       targetAmountCentavos: targetCentavos,
       monthlyTargetCentavos: monthlyCentavos,
       currentSavedCentavos: editingGoal?.currentSavedCentavos ?? 0,
-      linkedCardId,
+      linkedCardId: null,
       iconKey: editingGoal?.iconKey ?? 'SAVINGS',
       pastelColorKey: colorKey,
+      plantType,
       targetDateMillis: editingGoal?.targetDateMillis ?? null,
       isCompleted: (editingGoal?.currentSavedCentavos ?? 0) >= targetCentavos,
       createdAtMillis: editingGoal?.createdAtMillis ?? Date.now(),
@@ -452,54 +383,83 @@ export const SavingsGoalEditorSheet: React.FC<{
           </div>
         </div>
 
-        {cards.length > 0 && (
+        <div className="space-y-2.5">
+          <label className="block text-xs font-bold text-[var(--muted-ink)]">
+            Choose Your Plant
+          </label>
+
           <div>
-            <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-              Preferred Source Wallet
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {cards.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setLinkedCardId(c.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
-                    linkedCardId === c.id
-                      ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                      : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)]/70 text-[var(--ink)]'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
+            <div className="text-[11px] font-semibold text-[var(--muted-ink)] mb-1.5">
+              Flowers
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {FLOWER_PLANT_TYPES.map((pt) => {
+                const selected = plantType === pt;
+                return (
+                  <button
+                    key={pt}
+                    type="button"
+                    onClick={() => setPlantType(pt)}
+                    className={`rounded-2xl p-2 border flex flex-col items-center gap-1 cursor-pointer transition ${
+                      selected
+                        ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                        : 'bg-[var(--surface-warm)]/55 border-[var(--outline-variant)]/70 text-[var(--muted-ink)] hover:border-[var(--primary)]/50'
+                    }`}
+                  >
+                    <PlantPotIllustration plantType={pt} progress={1} size={34} />
+                    <span className="text-[10px] font-bold leading-tight text-center">
+                      {PLANT_TYPE_LABELS[pt]}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
 
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Pastel Jar Tint
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {PASTEL_COLOR_KEYS.map((k) => {
-              const sw = toPastelSwatch(k);
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  title={sw.label}
-                  onClick={() => setColorKey(k)}
-                  style={{
-                    background: `linear-gradient(135deg, ${sw.gradientStart}, ${sw.gradientEnd})`,
-                  }}
-                  className={`w-8 h-8 rounded-full cursor-pointer transition ${
-                    colorKey === k ? 'ring-2 ring-offset-2 ring-[var(--primary)] scale-110' : ''
-                  }`}
-                />
-              );
-            })}
+          <div>
+            <div className="text-[11px] font-semibold text-[var(--muted-ink)] mb-1.5">
+              Trees
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {TREE_PLANT_TYPES.map((pt) => {
+                const selected = plantType === pt;
+                const shortLabel =
+                  pt === 'BONSAI'
+                    ? 'Bonsai'
+                    : pt === 'SAKURA'
+                      ? 'Sakura'
+                      : pt === 'PINE'
+                        ? 'Cedar'
+                        : pt === 'MAPLE'
+                          ? 'Maple'
+                          : 'Olive';
+                return (
+                  <button
+                    key={pt}
+                    type="button"
+                    onClick={() => setPlantType(pt)}
+                    className={`rounded-2xl p-2 border flex flex-col items-center gap-1 cursor-pointer transition ${
+                      selected
+                        ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                        : 'bg-[var(--surface-warm)]/55 border-[var(--outline-variant)]/70 text-[var(--muted-ink)] hover:border-[var(--primary)]/50'
+                    }`}
+                  >
+                    <PlantPotIllustration plantType={pt} progress={1} size={34} />
+                    <span className="text-[10px] font-bold leading-tight text-center">
+                      {shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
+
+        <PastelColorSlider
+          label="Pastel Jar Tint"
+          value={colorKey}
+          onChange={setColorKey}
+        />
 
         <button
           type="submit"
@@ -527,6 +487,292 @@ export const SavingsGoalEditorSheet: React.FC<{
   );
 };
 
+// ---------------------------------------------------------------------------
+// Pay Bill Sheet (Choose Wallet, Adjust Amount & Date, Reference Note)
+// ---------------------------------------------------------------------------
+
+export const PayBillSheet: React.FC<{
+  open: boolean;
+  rule: RecurringRule | null;
+  cards: BankCard[];
+  categories: Category[];
+  onDismiss: () => void;
+  onConfirmPay: (
+    ruleId: number,
+    params: {
+      cardId: number;
+      amountCentavos: number;
+      timestampMillis: number;
+      note: string;
+    },
+  ) => void;
+}> = ({ open, rule, cards, categories, onDismiss, onConfirmPay }) => {
+  const [amountInput, setAmountInput] = useState('');
+  const [cardId, setCardId] = useState<number>(cards[0]?.id ?? 0);
+  const [paymentMillis, setPaymentMillis] = useState<number>(() => Date.now());
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    if (!open || !rule) return;
+    setAmountInput(
+      rule.amountCentavos > 0
+        ? CurrencyFormatter.formatCentavosToInput(rule.amountCentavos)
+        : '',
+    );
+    const ruleCard = cards.find((c) => c.id === rule.cardId);
+    const fundedFallback = cards.find((c) => c.balanceCentavos > 0);
+    setCardId(
+      ruleCard && ruleCard.balanceCentavos > 0
+        ? ruleCard.id
+        : fundedFallback?.id ?? rule.cardId ?? cards[0]?.id ?? 0,
+    );
+    setPaymentMillis(Date.now());
+    setShowCalendar(false);
+    setNote('');
+  }, [open, rule, cards]);
+
+  if (!rule) return null;
+
+  const cat = rule.categoryId ? categories.find((c) => c.id === rule.categoryId) : undefined;
+  const sw = toPastelSwatch(rule.pastelColorKey ?? cat?.pastelColorKey ?? 'BUTTERCREAM');
+  const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+  const selectedCard = cards.find((c) => c.id === cardId);
+  const availableCentavos = selectedCard?.balanceCentavos ?? 0;
+  const hasInsufficientFunds = availableCentavos <= 0 || amountCentavos > availableCentavos;
+  const canPay = amountCentavos > 0 && cardId > 0 && amountCentavos <= availableCentavos;
+
+  const isLanternNight =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canPay) return;
+    onConfirmPay(rule.id, {
+      cardId,
+      amountCentavos,
+      timestampMillis: paymentMillis,
+      note: note.trim(),
+    });
+    onDismiss();
+  };
+
+  return (
+    <ModalContainer open={open} onClose={onDismiss} title="">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* Pastel Bill Banner */}
+        <div
+          className="rounded-2xl border border-[var(--outline-variant)]/65 px-3.5 py-3 flex items-center gap-3"
+          style={{
+            background: isLanternNight
+              ? 'linear-gradient(135deg, rgba(58,48,29,0.85), rgba(40,34,27,0.9))'
+              : `linear-gradient(135deg, ${sw.gradientStart}66, ${sw.gradientEnd}40)`,
+          }}
+        >
+          <span
+            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 border border-black/5"
+            style={{ backgroundColor: sw.pillBg, color: sw.pillInk }}
+          >
+            <IconBadgeGlyph iconKey={cat?.iconKey ?? 'UTILITIES'} size={20} />
+          </span>
+          <div className="min-w-0">
+            <div className="font-display text-base font-semibold text-[var(--ink)] truncate">
+              Pay {rule.title}
+            </div>
+            <div className="text-[11px] font-medium text-[var(--muted-ink)]">
+              Due {PayCycleCalculator.formatFullDate(rule.nextDueDateMillis)}
+            </div>
+          </div>
+        </div>
+
+        {/* Main Payment Card */}
+        <div className="rounded-[22px] bg-[var(--surface-warm)]/35 border border-[var(--outline-variant)]/65 p-3.5 space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
+              Payment Amount (₱)
+            </label>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xl text-[var(--primary)]">
+                ₱
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                required
+                placeholder="0.00"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                className="w-full h-12 pl-9 pr-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xl font-bold tabular-nums text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+              />
+            </div>
+          </div>
+
+          {/* Payment Date */}
+          <div>
+            <div className="h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] min-w-0">
+                <Calendar size={15} className="text-[var(--primary)] shrink-0" />
+                <span className="truncate">
+                  Payment Date • {PayCycleCalculator.formatFullDate(paymentMillis)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCalendar((v) => !v)}
+                className="text-xs font-bold text-[var(--primary)] cursor-pointer hover:underline shrink-0"
+              >
+                {showCalendar ? 'Done' : 'Change'}
+              </button>
+            </div>
+
+            {showCalendar && (
+              <CozyCalendarPicker
+                valueMillis={paymentMillis}
+                onSelectDate={setPaymentMillis}
+                onClose={() => setShowCalendar(false)}
+              />
+            )}
+          </div>
+
+          {/* Pay From Wallet */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="text-xs font-bold text-[var(--muted-ink)]">
+                Pay From Wallet
+              </label>
+              {cards.length > 2 && (
+                <span className="text-[10px] font-semibold text-[var(--muted-ink)]">
+                  Swipe for {cards.length} wallets
+                </span>
+              )}
+            </div>
+            <div
+              className={
+                cards.length <= 2
+                  ? `grid gap-2 ${cards.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`
+                  : 'flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5'
+              }
+            >
+              {cards.map((c) => {
+                const cSwatch = toPastelSwatch(c.pastelColorKey);
+                const selected = cardId === c.id;
+                const WalletIcon =
+                  c.cardType === 'CASH'
+                    ? Wallet
+                    : c.cardType === 'EWALLET'
+                      ? Smartphone
+                      : Landmark;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCardId(c.id)}
+                    className={`${
+                      cards.length > 2 ? 'shrink-0 w-[160px]' : 'w-full'
+                    } rounded-2xl p-3 border text-left transition cursor-pointer flex items-center gap-2.5 ${
+                      selected
+                        ? 'bg-[var(--primary-container)]/75 border-[var(--primary)] ring-1 ring-[var(--primary)]/35'
+                        : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 hover:border-[var(--primary)]/50'
+                    } ${c.balanceCentavos <= 0 ? 'opacity-70' : ''}`}
+                  >
+                    <span
+                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: cSwatch.pillBg, color: cSwatch.pillInk }}
+                    >
+                      <WalletIcon size={17} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-[var(--ink)] truncate">
+                          {c.name}
+                        </span>
+                        {selected && (
+                          <Check size={13} className="text-[var(--primary)] shrink-0" />
+                        )}
+                      </div>
+                      <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5 truncate">
+                        {CurrencyFormatter.formatPeso(c.balanceCentavos)}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {hasInsufficientFunds && (
+              <div
+                className={`mt-2.5 rounded-xl px-3 py-2 flex items-start gap-2 text-xs border ${
+                  amountCentavos > 0
+                    ? 'bg-[var(--error-container)]/70 border-[var(--error)]/30 text-[var(--on-error-container)]'
+                    : 'bg-[var(--tertiary-container)]/60 border-[var(--tertiary)]/30 text-[var(--on-tertiary-container)]'
+                }`}
+              >
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                <span>
+                  {availableCentavos <= 0
+                    ? `${selectedCard?.name ?? 'This wallet'} has ₱0 available. Add funds or choose another wallet.`
+                    : `Not enough balance in ${selectedCard?.name ?? 'this wallet'} (${CurrencyFormatter.formatPeso(availableCentavos)} available).`}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <input
+            type="text"
+            placeholder="Note / Reference (Optional, e.g., Ref #123...)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-sm text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={!canPay}
+          className="w-full h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:brightness-95 active:scale-[0.99] transition"
+        >
+          <Sprout size={15} />
+          <span>
+            {amountCentavos > 0
+              ? `Pay ${CurrencyFormatter.formatPeso(amountCentavos)} & Log Expense`
+              : 'Pay & Log Expense'}
+          </span>
+        </button>
+      </form>
+    </ModalContainer>
+  );
+};
+
+function buildGoalQuickAmounts(
+  monthlyTargetCentavos: number,
+  targetCentavos: number,
+): number[] {
+  const refCentavos =
+    monthlyTargetCentavos > 0 ? monthlyTargetCentavos : Math.round(targetCentavos / 4);
+  const refPesos = Math.round(refCentavos / 100);
+  if (refPesos <= 800) {
+    return [100, 250, 500, 750, 1000];
+  }
+  if (refPesos <= 6000 || monthlyTargetCentavos <= 0) {
+    return [500, 1000, 2500, 3500, 5000];
+  }
+  const roundNice = (n: number) => Math.max(500, Math.round(n / 500) * 500);
+  const raw = [
+    roundNice(refPesos * 0.25),
+    roundNice(refPesos * 0.5),
+    roundNice(refPesos * 0.75),
+    roundNice(refPesos),
+    roundNice(refPesos * 1.5),
+  ];
+  const unique = Array.from(new Set(raw)).sort((a, b) => a - b);
+  while (unique.length < 5) {
+    unique.push(unique[unique.length - 1] + 1000);
+  }
+  return unique.slice(0, 5);
+}
+
 export const GoalContributionDialog: React.FC<{
   open: boolean;
   goal: SavingsGoal | null;
@@ -548,18 +794,49 @@ export const GoalContributionDialog: React.FC<{
         ? CurrencyFormatter.formatCentavosToInput(goal.monthlyTargetCentavos)
         : '',
     );
-    setCardId(goal.linkedCardId ?? cards[0]?.id ?? 0);
+    const linked = goal.linkedCardId ? cards.find((c) => c.id === goal.linkedCardId) : undefined;
+    const fundedFallback = cards.find((c) => c.balanceCentavos > 0);
+    setCardId(
+      linked && linked.balanceCentavos > 0
+        ? linked.id
+        : fundedFallback?.id ?? goal.linkedCardId ?? cards[0]?.id ?? 0,
+    );
     setNote('');
   }, [open, goal, cards]);
 
   if (!goal) return null;
 
-  const remaining = Math.max(0, goal.targetAmountCentavos - goal.currentSavedCentavos);
   const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+  const quickAmounts = buildGoalQuickAmounts(
+    goal.monthlyTargetCentavos,
+    goal.targetAmountCentavos,
+  );
+  const selectedCard = cards.find((c) => c.id === cardId);
+  const availableCentavos = selectedCard?.balanceCentavos ?? 0;
+  const hasInsufficientFunds = !isWithdraw && (availableCentavos <= 0 || amountCentavos > availableCentavos);
+  const exceedsGoalSaved = isWithdraw && amountCentavos > goal.currentSavedCentavos;
+  const canSubmit =
+    amountCentavos > 0 &&
+    cardId > 0 &&
+    (isWithdraw ? !exceedsGoalSaved : amountCentavos <= availableCentavos);
+  const currentRatio =
+    goal.targetAmountCentavos > 0
+      ? Math.min(1, goal.currentSavedCentavos / goal.targetAmountCentavos)
+      : 0;
+  const projectedSaved = isWithdraw
+    ? Math.max(0, goal.currentSavedCentavos - amountCentavos)
+    : goal.currentSavedCentavos + amountCentavos;
+  const projectedRatio =
+    goal.targetAmountCentavos > 0
+      ? Math.min(1, projectedSaved / goal.targetAmountCentavos)
+      : 0;
+  const currentStage = getPlantGrowthStage(currentRatio);
+  const projectedStage = getPlantGrowthStage(projectedRatio);
+  const projectedPct = Math.min(100, Math.round(projectedRatio * 100));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (amountCentavos <= 0 || cardId <= 0) return;
+    if (!canSubmit) return;
     if (isWithdraw) {
       onWithdraw(goal.id, cardId, amountCentavos, note.trim());
     } else {
@@ -568,34 +845,104 @@ export const GoalContributionDialog: React.FC<{
     onDismiss();
   };
 
+  const sw = toPastelSwatch(goal.pastelColorKey);
+  const currentPct = Math.min(100, Math.round(currentRatio * 100));
+
   return (
-    <ModalContainer
-      open={open}
-      onClose={onDismiss}
-      title={goal.name}
-      subtitle={`Saved ${CurrencyFormatter.formatPeso(goal.currentSavedCentavos)} of ${CurrencyFormatter.formatPeso(goal.targetAmountCentavos)}`}
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <ModalContainer open={open} onClose={onDismiss} title="">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* Hero Plant Growth Card */}
+        <div className="rounded-[24px] bg-gradient-to-br from-[#EDF7FA] via-[#F6FAEE] to-[#ECF4E6] dark:from-[#1B2B33] dark:via-[#222B23] dark:to-[#1D2820] border border-[var(--outline-variant)]/70 p-3.5 flex items-center gap-3.5">
+          <div className="w-16 h-16 rounded-2xl bg-white/80 dark:bg-black/20 border border-[var(--outline-variant)]/45 flex items-center justify-center shrink-0">
+            <PlantPotIllustration
+              plantType={goal.plantType ?? 'SUNFLOWER'}
+              progress={projectedRatio}
+              size={58}
+              isWatering={!isWithdraw && amountCentavos > 0}
+            />
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-medium text-[var(--ink)] truncate leading-tight">
+                {goal.name}
+              </h3>
+              <span
+                className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 tabular-nums"
+                style={{ backgroundColor: sw.pillBg, color: sw.pillInk }}
+              >
+                {!isWithdraw && amountCentavos > 0 && projectedStage.stage > currentStage.stage
+                  ? `${currentStage.label} → ${projectedStage.label}`
+                  : `${projectedStage.label} • ${projectedPct}%`}
+              </span>
+            </div>
+
+            <div className="w-full h-2 rounded-full bg-white/75 dark:bg-black/25 overflow-hidden relative">
+              {!isWithdraw && amountCentavos > 0 && projectedPct > currentPct && (
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full opacity-45 transition-all duration-300"
+                  style={{ width: `${projectedPct}%`, backgroundColor: sw.chartFill }}
+                />
+              )}
+              <div
+                className="relative h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${Math.max(2, isWithdraw ? projectedPct : currentPct)}%`,
+                  backgroundColor: sw.chartFill,
+                }}
+              />
+            </div>
+
+            <div className="text-[11px] text-[var(--muted-ink)] tabular-nums truncate">
+              {!isWithdraw && amountCentavos > 0 ? (
+                projectedPct >= 100 ? (
+                  <span className="font-bold text-[var(--primary)]">
+                    Reaches Full Bloom! ({CurrencyFormatter.formatPesoCompact(projectedSaved)})
+                  </span>
+                ) : (
+                  <span>
+                    After watering:{' '}
+                    <strong className="text-[var(--ink)]">
+                      {CurrencyFormatter.formatPesoCompact(projectedSaved)}
+                    </strong>{' '}
+                    / {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)} ({projectedPct}%)
+                  </span>
+                )
+              ) : (
+                <span>
+                  Saved{' '}
+                  <strong className="text-[var(--ink)]">
+                    {CurrencyFormatter.formatPeso(goal.currentSavedCentavos)}
+                  </strong>{' '}
+                  of {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Mode Switcher when goal already has savings */}
         {goal.currentSavedCentavos > 0 && (
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setIsWithdraw(false)}
-              className={`h-10 rounded-xl text-xs font-bold cursor-pointer transition ${
+              className={`h-10 rounded-2xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5 ${
                 !isWithdraw
-                  ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
-                  : 'bg-[var(--surface-warm)] text-[var(--muted-ink)]'
+                  ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)] border border-[var(--primary)]/35'
+                  : 'bg-[var(--surface-warm)]/65 text-[var(--muted-ink)] border border-[var(--outline-variant)]/50'
               }`}
             >
-              Save to Goal
+              <Droplet size={13} fill="currentColor" />
+              <span>Water &amp; Save</span>
             </button>
             <button
               type="button"
               onClick={() => setIsWithdraw(true)}
-              className={`h-10 rounded-xl text-xs font-bold cursor-pointer transition ${
+              className={`h-10 rounded-2xl text-xs font-bold cursor-pointer transition ${
                 isWithdraw
-                  ? 'bg-[var(--secondary-container)] text-[var(--on-secondary-container)]'
-                  : 'bg-[var(--surface-warm)] text-[var(--muted-ink)]'
+                  ? 'bg-[var(--secondary-container)] text-[var(--on-secondary-container)] border border-[var(--secondary)]/35'
+                  : 'bg-[var(--surface-warm)]/65 text-[var(--muted-ink)] border border-[var(--outline-variant)]/50'
               }`}
             >
               Withdraw to Wallet
@@ -603,436 +950,576 @@ export const GoalContributionDialog: React.FC<{
           </div>
         )}
 
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Amount (₱)
-          </label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            required
-            placeholder="0.00"
-            value={amountInput}
-            onChange={(e) => setAmountInput(e.target.value)}
-            className="w-full h-12 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-lg font-bold tabular-nums text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
-          />
-          <div className="flex flex-wrap gap-2 mt-2">
-            {[100, 500, 1000].map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => {
-                  const cur = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
-                  setAmountInput(CurrencyFormatter.formatCentavosToInput(cur + p * 100));
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] cursor-pointer tabular-nums"
-              >
-                +₱{p}
-              </button>
-            ))}
-            {!isWithdraw && remaining > 0 && (
-              <button
-                type="button"
-                onClick={() => setAmountInput(CurrencyFormatter.formatCentavosToInput(remaining))}
-                className="px-2.5 py-1 rounded-lg bg-[var(--primary-container)] text-xs font-bold text-[var(--on-primary-container)] cursor-pointer tabular-nums"
-              >
-                Finish ({CurrencyFormatter.formatPesoCompact(remaining)})
-              </button>
-            )}
-            {isWithdraw && goal.currentSavedCentavos > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setAmountInput(
-                    CurrencyFormatter.formatCentavosToInput(goal.currentSavedCentavos),
-                  )
-                }
-                className="px-2.5 py-1 rounded-lg bg-[var(--secondary-container)] text-xs font-bold text-[var(--on-secondary-container)] cursor-pointer tabular-nums"
-              >
-                All ({CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)})
-              </button>
-            )}
-          </div>
-        </div>
+        {/* Main Watering Card */}
+        <div className="rounded-[22px] bg-[var(--surface-warm)]/35 border border-[var(--outline-variant)]/65 p-3.5 space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
+              Amount (₱)
+            </label>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xl text-[var(--muted-ink)]">
+                ₱
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                required
+                placeholder="0.00"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                className="w-full h-12 pl-9 pr-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xl font-bold tabular-nums text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+              />
+            </div>
 
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            {isWithdraw ? 'Return to Wallet' : 'From Wallet'}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {cards.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setCardId(c.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
-                  cardId === c.id
-                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                    : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)]/70 text-[var(--ink)]'
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-2 py-0.5">
+              {quickAmounts.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    const cur = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+                    setAmountInput(CurrencyFormatter.formatCentavosToInput(cur + p * 100));
+                  }}
+                  className="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--outline-variant)]/70 text-xs font-bold text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer tabular-nums transition whitespace-nowrap"
+                >
+                  +₱{p.toLocaleString()}
+                </button>
+              ))}
+              {!isWithdraw && availableCentavos > 0 && amountCentavos > availableCentavos && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAmountInput(CurrencyFormatter.formatCentavosToInput(availableCentavos))
+                  }
+                  className="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--secondary-container)] text-xs font-bold text-[var(--on-secondary-container)] cursor-pointer tabular-nums whitespace-nowrap"
+                >
+                  Max ({CurrencyFormatter.formatPesoCompact(availableCentavos)})
+                </button>
+              )}
+              {isWithdraw && goal.currentSavedCentavos > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAmountInput(
+                      CurrencyFormatter.formatCentavosToInput(goal.currentSavedCentavos),
+                    )
+                  }
+                  className="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--secondary-container)] text-xs font-bold text-[var(--on-secondary-container)] cursor-pointer tabular-nums whitespace-nowrap"
+                >
+                  All ({CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)})
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="text-xs font-bold text-[var(--muted-ink)]">
+                {isWithdraw ? 'Return to Wallet' : 'From Wallet'}
+              </label>
+              {cards.length > 2 && (
+                <span className="text-[10px] font-semibold text-[var(--muted-ink)]">
+                  Swipe for {cards.length} wallets
+                </span>
+              )}
+            </div>
+            <div
+              className={
+                cards.length <= 2
+                  ? `grid gap-2 ${cards.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`
+                  : 'flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5'
+              }
+            >
+              {cards.map((c) => {
+                const cSwatch = toPastelSwatch(c.pastelColorKey);
+                const selected = cardId === c.id;
+                const WalletIcon =
+                  c.cardType === 'CASH'
+                    ? Wallet
+                    : c.cardType === 'EWALLET'
+                      ? Smartphone
+                      : Landmark;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCardId(c.id)}
+                    className={`${
+                      cards.length > 2 ? 'shrink-0 w-[160px]' : 'w-full'
+                    } rounded-2xl p-3 border text-left transition cursor-pointer flex items-center gap-2.5 ${
+                      selected
+                        ? 'bg-[var(--primary-container)]/75 border-[var(--primary)] ring-1 ring-[var(--primary)]/35'
+                        : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 hover:border-[var(--primary)]/50'
+                    } ${!isWithdraw && c.balanceCentavos <= 0 ? 'opacity-70' : ''}`}
+                  >
+                    <span
+                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: cSwatch.pillBg, color: cSwatch.pillInk }}
+                    >
+                      <WalletIcon size={17} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-[var(--ink)] truncate">
+                          {c.name}
+                        </span>
+                        {selected && (
+                          <Check size={13} className="text-[var(--primary)] shrink-0" />
+                        )}
+                      </div>
+                      <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5 truncate">
+                        {CurrencyFormatter.formatPeso(c.balanceCentavos)}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {!isWithdraw && hasInsufficientFunds && (
+              <div
+                className={`mt-2.5 rounded-xl px-3 py-2 flex items-start gap-2 text-xs border ${
+                  amountCentavos > 0
+                    ? 'bg-[var(--error-container)]/70 border-[var(--error)]/30 text-[var(--on-error-container)]'
+                    : 'bg-[var(--tertiary-container)]/60 border-[var(--tertiary)]/30 text-[var(--on-tertiary-container)]'
                 }`}
               >
-                {c.name} ({CurrencyFormatter.formatPesoCompact(c.balanceCentavos)})
-              </button>
-            ))}
-          </div>
-        </div>
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                <span>
+                  {availableCentavos <= 0
+                    ? `${selectedCard?.name ?? 'This wallet'} has ₱0 available. Add money to a wallet first before watering.`
+                    : `Not enough balance in ${selectedCard?.name ?? 'this wallet'} (${CurrencyFormatter.formatPeso(availableCentavos)} available).`}
+                </span>
+              </div>
+            )}
 
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Note (Optional)
-          </label>
+            {exceedsGoalSaved && (
+              <div className="mt-2.5 rounded-xl bg-[var(--error-container)]/75 border border-[var(--error)]/30 px-3 py-2 flex items-start gap-2 text-xs text-[var(--on-error-container)]">
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                <span>
+                  Cannot withdraw more than saved ({CurrencyFormatter.formatPeso(goal.currentSavedCentavos)}).
+                </span>
+              </div>
+            )}
+          </div>
+
           <input
             type="text"
-            placeholder="e.g., Payday set-aside"
+            placeholder="Note (Optional, e.g., Weekly allowance save)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="w-full h-10 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-sm text-[var(--ink)]"
+            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-sm text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
           />
         </div>
 
         <button
           type="submit"
-          disabled={amountCentavos <= 0 || cardId <= 0}
-          className="w-full h-11 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm cursor-pointer disabled:opacity-45"
+          disabled={!canSubmit}
+          className="w-full h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:brightness-95 active:scale-[0.99] transition"
         >
-          {isWithdraw ? 'Return Funds to Wallet' : 'Nurture Goal'}
+          {!isWithdraw && <Droplet size={15} fill="currentColor" />}
+          <span>{isWithdraw ? 'Return Funds to Wallet' : 'Water & Save'}</span>
         </button>
       </form>
     </ModalContainer>
   );
 };
 
+
+
 // ---------------------------------------------------------------------------
 // Recurring Rule Editor Sheet
 // ---------------------------------------------------------------------------
 
+const BILL_QUICK_CHIPS: {
+  title: string;
+  kind: BillKind;
+  categoryHint: string;
+}[] = [
+  { title: 'Rent', kind: 'COMMON', categoryHint: 'rent' },
+  { title: 'Electricity', kind: 'UTILITY', categoryHint: 'electric' },
+  { title: 'Water', kind: 'UTILITY', categoryHint: 'electric' },
+  { title: 'Internet', kind: 'UTILITY', categoryHint: 'mobile' },
+  { title: 'Subscription', kind: 'SUBSCRIPTION', categoryHint: 'leisure' },
+];
+
+const BILL_KIND_CARDS: {
+  key: BillKind;
+  label: string;
+  Icon: React.FC<{ size?: number }>;
+}[] = [
+  { key: 'COMMON', label: 'Common', Icon: ReceiptText },
+  { key: 'UTILITY', label: 'Utility', Icon: Zap },
+  { key: 'SUBSCRIPTION', label: 'Sub', Icon: RefreshCw },
+  { key: 'INSTALLMENT', label: 'Terms', Icon: CreditCard },
+];
+
+const BILL_FREQUENCY_OPTIONS: { key: RecurringFrequency; label: string }[] = [
+  { key: 'MONTHLY', label: 'Monthly' },
+  { key: 'SEMI_MONTHLY', label: 'Semi-Monthly' },
+  { key: 'WEEKLY', label: 'Weekly' },
+  { key: 'YEARLY', label: 'Yearly' },
+];
+
 export const RecurringRuleEditorSheet: React.FC<{
   open: boolean;
   editingRule: RecurringRule | null;
+  initialPreset?: { title: string; categoryHint?: string; billKind?: BillKind } | null;
   cards: BankCard[];
   categories: Category[];
   onDismiss: () => void;
   onSave: (rule: Omit<RecurringRule, 'id'> & { id?: number }) => void;
   onDelete: (ruleId: number) => void;
-}> = ({ open, editingRule, cards, categories, onDismiss, onSave, onDelete }) => {
+}> = ({ open, editingRule, initialPreset, cards, categories, onDismiss, onSave, onDelete }) => {
   const [title, setTitle] = useState('');
-  const [txType, setTxType] = useState<TransactionType>('EXPENSE');
+  const [billKind, setBillKind] = useState<BillKind>('COMMON');
   const [amountInput, setAmountInput] = useState('');
+  const [isVariableAmount, setIsVariableAmount] = useState(false);
   const [cardId, setCardId] = useState<number>(cards[0]?.id ?? 0);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [frequency, setFrequency] = useState<RecurringFrequency>('MONTHLY');
-  const [dayPrimary, setDayPrimary] = useState(15);
-  const [daySecondary, setDaySecondary] = useState(30);
-  const [isEndOfMonthSecond, setIsEndOfMonthSecond] = useState(true);
+  const [dayOfMonthPrimary, setDayOfMonthPrimary] = useState<number>(() => new Date().getDate());
+  const [dayOfMonthSecondary, setDayOfMonthSecondary] = useState<number>(30);
   const [nextDueMillis, setNextDueMillis] = useState<number>(() =>
     PayCycleCalculator.startOfDay(Date.now()),
   );
-  const [autoPost, setAutoPost] = useState(true);
+  const [showDueCalendar, setShowDueCalendar] = useState(false);
+  const [colorKey, setColorKey] = useState<PastelColorKey>('BUTTERCREAM');
+
+  const expenseCategories = categories.filter((c) => c.type === 'EXPENSE');
 
   useEffect(() => {
     if (!open) return;
+    setShowDueCalendar(false);
     if (editingRule) {
       setTitle(editingRule.title);
-      setTxType(editingRule.type === 'INCOME' ? 'INCOME' : 'EXPENSE');
-      setAmountInput(CurrencyFormatter.formatCentavosToInput(editingRule.amountCentavos));
+      setBillKind(editingRule.billKind ?? 'COMMON');
+      setAmountInput(
+        editingRule.amountCentavos > 0
+          ? CurrencyFormatter.formatCentavosToInput(editingRule.amountCentavos)
+          : '',
+      );
+      setIsVariableAmount(editingRule.isVariableAmount ?? false);
       setCardId(editingRule.cardId || cards[0]?.id || 0);
       setCategoryId(editingRule.categoryId ?? null);
       setFrequency(editingRule.frequency);
-      setDayPrimary(editingRule.dayOfMonthPrimary);
-      setDaySecondary(editingRule.dayOfMonthSecondary ?? 30);
-      setIsEndOfMonthSecond(editingRule.isEndOfMonthSecondary);
+      setDayOfMonthPrimary(editingRule.dayOfMonthPrimary);
+      setDayOfMonthSecondary(editingRule.dayOfMonthSecondary ?? 30);
       setNextDueMillis(editingRule.nextDueDateMillis);
-      setAutoPost(editingRule.autoPost);
+      setColorKey((editingRule.pastelColorKey as PastelColorKey) || 'BUTTERCREAM');
     } else {
-      setTitle('');
-      setTxType('EXPENSE');
+      const hint = initialPreset?.categoryHint?.toLowerCase() ?? '';
+      const matchedCat = hint
+        ? categories.find((c) => c.type === 'EXPENSE' && c.name.toLowerCase().includes(hint))
+        : undefined;
+      setTitle(initialPreset?.title ?? '');
+      setBillKind(initialPreset?.billKind ?? 'COMMON');
       setAmountInput('');
+      setIsVariableAmount(false);
       setCardId(cards[0]?.id ?? 0);
-      setCategoryId(null);
+      setCategoryId(matchedCat?.id ?? null);
       setFrequency('MONTHLY');
-      setDayPrimary(15);
-      setDaySecondary(30);
-      setIsEndOfMonthSecond(true);
-      setNextDueMillis(PayCycleCalculator.startOfDay(Date.now()));
-      setAutoPost(true);
+      const todayMillis = PayCycleCalculator.startOfDay(Date.now());
+      setDayOfMonthPrimary(new Date(todayMillis).getDate());
+      setDayOfMonthSecondary(30);
+      setNextDueMillis(todayMillis);
+      setColorKey((matchedCat?.pastelColorKey as PastelColorKey) || 'BUTTERCREAM');
     }
-  }, [open, editingRule, cards]);
+  }, [open, editingRule, initialPreset, cards, categories]);
 
-  const catType: CategoryType = txType === 'INCOME' ? 'INCOME' : 'EXPENSE';
-  const filteredCategories = categories.filter((c) => c.type === catType);
-
-  useEffect(() => {
-    if (!open) return;
-    if (categoryId === null || !filteredCategories.some((c) => c.id === categoryId)) {
-      setCategoryId(filteredCategories[0]?.id ?? null);
+  const applyQuickChip = (chip: (typeof BILL_QUICK_CHIPS)[number]) => {
+    setTitle(chip.title);
+    setBillKind(chip.kind);
+    const matched = expenseCategories.find((c) =>
+      c.name.toLowerCase().includes(chip.categoryHint),
+    );
+    if (matched) {
+      setCategoryId(matched.id);
+      setColorKey((matched.pastelColorKey as PastelColorKey) || 'BUTTERCREAM');
     }
-  }, [open, catType, filteredCategories, categoryId]);
+  };
 
   const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+  const canSave = title.trim() !== '' && cardId > 0 && (isVariableAmount || amountCentavos > 0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || amountCentavos <= 0 || cardId <= 0) return;
+    if (!canSave) return;
+    const dueDateObj = new Date(nextDueMillis);
+    const dueDay = dueDateObj.getDate();
     onSave({
       id: editingRule?.id,
       title: title.trim(),
-      type: txType,
+      type: 'EXPENSE',
       amountCentavos,
       cardId,
       categoryId,
+      billKind,
+      isVariableAmount,
+      pastelColorKey: colorKey,
       frequency,
-      dayOfMonthPrimary: dayPrimary,
-      dayOfMonthSecondary: frequency === 'SEMI_MONTHLY' ? daySecondary : null,
-      isEndOfMonthSecondary: isEndOfMonthSecond,
+      dayOfMonthPrimary:
+        frequency === 'SEMI_MONTHLY'
+          ? dayOfMonthPrimary
+          : (editingRule?.dayOfMonthPrimary ?? dueDay),
+      dayOfMonthSecondary: frequency === 'SEMI_MONTHLY' ? dayOfMonthSecondary : null,
+      isEndOfMonthSecondary: false,
       nextDueDateMillis: nextDueMillis,
-      autoPost,
+      autoPost: editingRule?.autoPost ?? false,
       isActive: editingRule?.isActive ?? true,
     });
     onDismiss();
   };
 
+  const isLanternNight =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
   return (
-    <ModalContainer
-      open={open}
-      onClose={onDismiss}
-      title={editingRule ? 'Edit Schedule' : 'New Recurring Schedule'}
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setTxType('EXPENSE')}
-            className={`h-10 rounded-xl text-xs font-bold cursor-pointer ${
-              txType === 'EXPENSE'
-                ? 'bg-[var(--error-container)] text-[var(--on-error-container)]'
-                : 'bg-[var(--surface-warm)] text-[var(--muted-ink)]'
-            }`}
-          >
-            Recurring Bill
-          </button>
-          <button
-            type="button"
-            onClick={() => setTxType('INCOME')}
-            className={`h-10 rounded-xl text-xs font-bold cursor-pointer ${
-              txType === 'INCOME'
-                ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
-                : 'bg-[var(--surface-warm)] text-[var(--muted-ink)]'
-            }`}
-          >
-            Recurring Paycheck
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-              Title
-            </label>
-            <input
-              type="text"
-              required
-              placeholder={txType === 'INCOME' ? 'e.g., Base Salary' : 'e.g., PLDT Fiber, Rent'}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-sm text-[var(--ink)]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-              Amount (₱)
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              required
-              placeholder="0.00"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-sm font-bold tabular-nums text-[var(--ink)]"
-            />
+    <ModalContainer open={open} onClose={onDismiss} title="">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* Cozy Bill Envelope Banner */}
+        <div
+          className={`rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 ${
+            isLanternNight
+              ? 'bg-[#2C2418]/90 border-[#5E4B2B]/60'
+              : 'bg-gradient-to-r from-[#F9F9EA] to-[#EEF7EC] border-[#DCE5D5]'
+          }`}
+        >
+          <GhibliSpiritMascot isLanternNight={isLanternNight} mood="CALM" size={34} />
+          <div className="min-w-0">
+            <div className="font-display text-base font-semibold text-[var(--ink)] leading-tight">
+              {editingRule ? 'Edit Bill Envelope' : 'New Bill Envelope'}
+            </div>
+            <div className="text-[11px] text-[var(--muted-ink)] truncate">
+              Keep utilities, subs &amp; plans in quiet order
+            </div>
           </div>
         </div>
 
-        {/* Wallet */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">Wallet</label>
-          <div className="flex flex-wrap gap-2">
-            {cards.map((c) => (
+        {/* Quick Bill Starters */}
+        {!editingRule && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span className="text-xs font-semibold text-[var(--muted-ink)] shrink-0 mr-0.5">
+              Quick:
+            </span>
+            {BILL_QUICK_CHIPS.map((chip) => (
               <button
-                key={c.id}
+                key={chip.title}
                 type="button"
-                onClick={() => setCardId(c.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
-                  cardId === c.id
+                onClick={() => applyQuickChip(chip)}
+                className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition ${
+                  title === chip.title
                     ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                    : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)] text-[var(--ink)]'
+                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)] hover:border-[var(--primary)]'
                 }`}
               >
-                {c.name}
+                {chip.title}
               </button>
             ))}
-          </div>
-        </div>
-
-        {/* Category */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Category
-          </label>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-            {filteredCategories.map((cat) => {
-              const sw = toPastelSwatch(cat.pastelColorKey);
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryId(cat.id)}
-                  className={`shrink-0 flex items-center gap-1.5 rounded-full px-3 py-1.5 border text-xs font-semibold cursor-pointer ${
-                    categoryId === cat.id
-                      ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                      : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)] text-[var(--ink)]'
-                  }`}
-                >
-                  <span
-                    className="w-5 h-5 rounded-full flex items-center justify-center"
-                    style={{ backgroundColor: sw.pillBg, color: sw.pillInk }}
-                  >
-                    <IconBadgeGlyph iconKey={cat.iconKey} size={11} />
-                  </span>
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Frequency */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Frequency
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(RECURRING_FREQUENCY_LABELS) as RecurringFrequency[]).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFrequency(f)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
-                  frequency === f
-                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                    : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)] text-[var(--ink)]'
-                }`}
-              >
-                {RECURRING_FREQUENCY_LABELS[f]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {(frequency === 'MONTHLY' || frequency === 'SEMI_MONTHLY') && (
-          <div className="space-y-2">
-            <StepperNumber
-              label={frequency === 'SEMI_MONTHLY' ? 'First Day of Month' : 'Day of Month'}
-              value={dayPrimary}
-              min={1}
-              max={31}
-              onChange={setDayPrimary}
-            />
-            {frequency === 'SEMI_MONTHLY' && (
-              <>
-                <StepperNumber
-                  label="Second Day of Month"
-                  value={daySecondary}
-                  min={1}
-                  max={31}
-                  disabled={isEndOfMonthSecond}
-                  onChange={setDaySecondary}
-                />
-                <label className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-warm)]/65 px-3.5 py-2 cursor-pointer">
-                  <span className="text-xs font-bold text-[var(--ink)]">
-                    Use End of Month for second date
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={isEndOfMonthSecond}
-                    onChange={(e) => setIsEndOfMonthSecond(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
-                  />
-                </label>
-              </>
-            )}
           </div>
         )}
 
-        {/* First Due Date */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Next Due Date
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setNextDueMillis(PayCycleCalculator.startOfDay(Date.now()))}
-              className="h-9 px-3 rounded-xl bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] cursor-pointer"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setNextDueMillis(
-                  PayCycleCalculator.advanceRecurringDueDate(
-                    Date.now(),
-                    frequency,
-                    dayPrimary,
-                    daySecondary,
-                    isEndOfMonthSecond,
-                  ),
-                )
-              }
-              className="h-9 px-3 rounded-xl bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] cursor-pointer"
-            >
-              Next Scheduled Date
-            </button>
-            <label className="relative h-9 px-3 rounded-xl bg-[var(--bg)] border border-[var(--outline-variant)] flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer">
-              <Calendar size={13} className="text-[var(--primary)]" />
-              <span>{PayCycleCalculator.formatFullDate(nextDueMillis)}</span>
-              <input
-                type="date"
-                value={toDateInputValue(nextDueMillis)}
-                onChange={(e) => {
-                  const parsed = fromDateInputValue(e.target.value);
-                  if (parsed !== null) setNextDueMillis(parsed);
-                }}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-                aria-label="Pick next due date"
-              />
-            </label>
-          </div>
+        {/* 4 Bill Type Cards */}
+        <div className="grid grid-cols-4 gap-2">
+          {BILL_KIND_CARDS.map(({ key, label, Icon }) => {
+            const active = billKind === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setBillKind(key)}
+                className={`rounded-2xl py-2.5 px-1 border flex flex-col items-center justify-center gap-1 cursor-pointer transition ${
+                  active
+                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/70 text-[var(--muted-ink)] hover:border-[var(--primary)]/50'
+                }`}
+              >
+                <Icon size={16} />
+                <span className="text-[11px] font-bold">{label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-warm)]/65 px-3.5 py-2.5 cursor-pointer">
-          <div>
-            <div className="text-xs font-bold text-[var(--ink)]">Auto-Post on Due Date</div>
-            <div className="text-[11px] text-[var(--muted-ink)]">
-              Otherwise you'll see a one-tap confirmation card on Home
-            </div>
-          </div>
+        {/* Main Bill Card */}
+        <div className="rounded-[22px] bg-[var(--surface-warm)]/35 border border-[var(--outline-variant)]/65 p-3.5 space-y-3">
           <input
-            type="checkbox"
-            checked={autoPost}
-            onChange={(e) => setAutoPost(e.target.checked)}
-            className="w-5 h-5 accent-[var(--primary)] cursor-pointer shrink-0"
+            type="text"
+            required
+            placeholder="Bill Name"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-sm font-semibold text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
           />
-        </label>
+
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            required={!isVariableAmount}
+            placeholder={isVariableAmount ? 'Estimated Amount (₱, Optional)' : 'Amount Due (₱)'}
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-sm font-bold tabular-nums text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+          />
+
+          {/* Due Date Row */}
+          <div>
+            <div className="h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)] min-w-0">
+                <Calendar size={15} className="text-[var(--primary)] shrink-0" />
+                <span className="truncate">Due {PayCycleCalculator.formatFullDate(nextDueMillis)}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDueCalendar((v) => !v)}
+                className="text-xs font-bold text-[var(--primary)] cursor-pointer hover:underline shrink-0"
+              >
+                {showDueCalendar ? 'Done' : 'Change'}
+              </button>
+            </div>
+
+            {showDueCalendar && (
+              <CozyCalendarPicker
+                valueMillis={nextDueMillis}
+                onSelectDate={setNextDueMillis}
+                onClose={() => setShowDueCalendar(false)}
+              />
+            )}
+          </div>
+
+          {/* Frequency Pills */}
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+            {BILL_FREQUENCY_OPTIONS.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFrequency(key)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
+                  frequency === key
+                    ? 'bg-[#D8EFF8] border-[#BEE2F1] text-[#143345] dark:bg-[var(--secondary-container)] dark:border-[var(--secondary)]/50 dark:text-[var(--on-secondary-container)]'
+                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Variable Amount Switch */}
+          <label className="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--ink)]">
+                Amount changes every bill
+              </div>
+              <div className="text-[11px] text-[var(--muted-ink)] leading-snug">
+                Turn on for electricity, water, or cards so you can enter the exact total when paying
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isVariableAmount}
+              onClick={() => setIsVariableAmount((v) => !v)}
+              className={`relative w-11 h-6 rounded-full border transition shrink-0 cursor-pointer ${
+                isVariableAmount
+                  ? 'bg-[var(--primary)] border-[var(--primary)]'
+                  : 'bg-[var(--surface-warm)] border-[var(--outline)]/50'
+              }`}
+            >
+              <span
+                className={`block w-4.5 h-4.5 rounded-full transition-transform ${
+                  isVariableAmount
+                    ? 'translate-x-5.5 bg-[var(--on-primary)]'
+                    : 'translate-x-0.5 bg-[var(--muted-ink)]/70'
+                }`}
+              />
+            </button>
+          </label>
+
+          {/* Semi-Monthly Two Due Day Pickers */}
+          {frequency === 'SEMI_MONTHLY' && (
+            <div className="pt-2 border-t border-[var(--outline-variant)]/45">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-3 py-2.5 flex flex-col items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--muted-ink)]">
+                    1st Due Day
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setDayOfMonthPrimary((d) => Math.max(1, d - 1))}
+                      disabled={dayOfMonthPrimary <= 1}
+                      aria-label="Decrease 1st due day"
+                      className="w-7 h-7 rounded-full hover:bg-[var(--surface-warm)] flex items-center justify-center text-[var(--ink)] disabled:opacity-35 cursor-pointer transition"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="min-w-[24px] text-center text-sm font-bold tabular-nums text-[var(--ink)]">
+                      {dayOfMonthPrimary}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDayOfMonthPrimary((d) => Math.min(31, d + 1))}
+                      disabled={dayOfMonthPrimary >= 31}
+                      aria-label="Increase 1st due day"
+                      className="w-7 h-7 rounded-full hover:bg-[var(--surface-warm)] flex items-center justify-center text-[var(--ink)] disabled:opacity-35 cursor-pointer transition"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-3 py-2.5 flex flex-col items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--muted-ink)]">
+                    2nd Due Day
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setDayOfMonthSecondary((d) => Math.max(1, d - 1))}
+                      disabled={dayOfMonthSecondary <= 1}
+                      aria-label="Decrease 2nd due day"
+                      className="w-7 h-7 rounded-full hover:bg-[var(--surface-warm)] flex items-center justify-center text-[var(--ink)] disabled:opacity-35 cursor-pointer transition"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="min-w-[24px] text-center text-sm font-bold tabular-nums text-[var(--ink)]">
+                      {dayOfMonthSecondary}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDayOfMonthSecondary((d) => Math.min(31, d + 1))}
+                      disabled={dayOfMonthSecondary >= 31}
+                      aria-label="Increase 2nd due day"
+                      className="w-7 h-7 rounded-full hover:bg-[var(--surface-warm)] flex items-center justify-center text-[var(--ink)] disabled:opacity-35 cursor-pointer transition"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Envelope Tint Pastel Slider */}
+        <PastelColorSlider
+          label="Envelope Tint"
+          value={colorKey}
+          onChange={setColorKey}
+        />
 
         <button
           type="submit"
-          disabled={!title.trim() || amountCentavos <= 0 || cardId <= 0}
-          className="w-full h-11 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm cursor-pointer disabled:opacity-45"
+          disabled={!canSave}
+          className="w-full h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 hover:brightness-95 active:scale-[0.99] transition"
         >
-          {editingRule ? 'Save Schedule' : 'Create Schedule'}
+          <Sprout size={15} />
+          <span>{editingRule ? 'Save Changes' : 'Save to Ledger'}</span>
         </button>
 
         {editingRule && (
@@ -1042,16 +1529,17 @@ export const RecurringRuleEditorSheet: React.FC<{
               onDelete(editingRule.id);
               onDismiss();
             }}
-            className="w-full h-10 rounded-2xl border border-[var(--error)]/40 text-[var(--error)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--error-container)]/35"
+            className="w-full h-10 rounded-full border border-[var(--error)]/40 text-[var(--error)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--error-container)]/35"
           >
             <Trash2 size={15} />
-            Delete Schedule
+            Delete Bill
           </button>
         )}
       </form>
     </ModalContainer>
   );
 };
+
 
 // ---------------------------------------------------------------------------
 // Pay Cycle & Sanctuary Settings Sheet
@@ -1072,7 +1560,7 @@ export const PayCycleSettingsSheet: React.FC<{
   onToggleDarkMode: (enabled: boolean) => void;
   onOpenCategories: () => void;
   onOpenWelcome: () => void;
-  onSendTestNotification: () => void;
+  onSendTestNotification?: () => void;
   onClearLedgerRecords: () => void;
   onResetAllSanctuaryData: () => void;
 }> = ({
@@ -1084,19 +1572,16 @@ export const PayCycleSettingsSheet: React.FC<{
   onToggleDarkMode,
   onOpenCategories,
   onOpenWelcome,
-  onSendTestNotification,
   onClearLedgerRecords,
   onResetAllSanctuaryData,
 }) => {
   const [draft, setDraft] = useState<PayCycleConfig>(config);
-  const [showPaydayAccordion, setShowPaydayAccordion] = useState(config.showPaydayCountdown);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [quoteIdx, setQuoteIdx] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     setDraft(config);
-    setShowPaydayAccordion(config.showPaydayCountdown);
     setShowResetConfirm(false);
   }, [open, config]);
 
@@ -1107,119 +1592,185 @@ export const PayCycleSettingsSheet: React.FC<{
 
   return (
     <>
-      <ModalContainer open={open} onClose={onDismiss} title="Sanctuary Settings">
-        <div className="space-y-4">
-          {/* Atmospheric Banner */}
-          <div className="relative h-24 rounded-2xl overflow-hidden border border-[var(--outline-variant)]">
-            <img
-              src={isLanternNight ? '/images/img_lantern_banner.jpg' : '/images/img_meadow_banner.jpg'}
-              alt="Komorebi Sanctuary atmosphere"
-              className="w-full h-full object-cover"
-              referrerPolicy="no-referrer"
+      <ModalContainer open={open} onClose={onDismiss}>
+        <div className="space-y-3.5">
+          {/* Poko Sanctuary Header */}
+          <div
+            className={`relative rounded-[22px] border px-4 py-3 flex items-center gap-3.5 overflow-hidden shadow-sm ${
+              isLanternNight
+                ? 'bg-gradient-to-r from-[#1F1910] via-[#1B1D21] to-[#131C26] border-[#4A3C22]/85'
+                : 'bg-gradient-to-r from-[#EDF7EA] via-[#F4FBF1] to-[#E7F4F2] border-[#CFE4C9]'
+            }`}
+          >
+            {isLanternNight && (
+              <div className="pointer-events-none absolute inset-0">
+                <span className="absolute top-2.5 left-14 w-1.5 h-1.5 rounded-full bg-[#FFE28A]/80 blur-[0.5px]" />
+                <span className="absolute bottom-3 right-14 w-1.5 h-1.5 rounded-full bg-[#FFD266]/70 blur-[0.5px]" />
+                <span className="absolute top-4 right-8 w-1 h-1 rounded-full bg-[#FFF3C4]/60" />
+              </div>
+            )}
+            <GhibliSpiritMascot
+              isLanternNight={isLanternNight}
+              mood={isLanternNight ? 'COZY_NIGHT' : 'HAPPY'}
+              size={42}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent flex items-end p-3">
-              <div>
-                <div className="text-xs font-bold text-[#FFF3C4] flex items-center gap-1.5">
-                  <Sparkles size={13} />
-                  {isLanternNight ? 'Lantern Night Sanctuary' : 'Meadow Day Sanctuary'}
-                </div>
-                <div className="text-[11px] text-white/85">
-                  Offline-first personal ledger stored quietly in your browser
-                </div>
+            <div className="relative min-w-0">
+              <div className="font-display text-lg font-medium text-[var(--ink)] leading-tight">
+                Komorebi Settings
+              </div>
+              <div className="text-xs text-[var(--muted-ink)] mt-0.5">
+                {isLanternNight
+                  ? 'Lantern Night • Warm twilight calm'
+                  : 'Meadow Day • Sunlit parchment calm'}
               </div>
             </div>
           </div>
 
-          <PWAInstallButton variant="card" />
-
-          {/* Lantern Night Switch */}
-          <label className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-warm)]/65 px-4 py-3 cursor-pointer">
-            <div className="flex items-center gap-2.5">
-              <Moon size={18} className="text-[var(--primary)] shrink-0" />
-              <div>
-                <div className="text-sm font-bold text-[var(--ink)]">Lantern Night Theme</div>
-                <div className="text-xs text-[var(--muted-ink)]">
-                  Warm amber twilight tones for quiet evening check-ins
-                </div>
-              </div>
+          {/* Atmosphere & Alerts */}
+          <div className="rounded-[22px] bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/60 overflow-hidden">
+            <div className="px-4 pt-3.5 pb-1 text-xs font-bold text-[var(--primary)]">
+              Atmosphere &amp; Alerts
             </div>
-            <input
-              type="checkbox"
-              checked={isLanternNight}
-              onChange={(e) => {
-                setDraft((d) => ({ ...d, darkModeEnabled: e.target.checked }));
-                onToggleDarkMode(e.target.checked);
-              }}
-              className="w-5 h-5 accent-[var(--primary)] cursor-pointer shrink-0"
-            />
-          </label>
 
-          {/* Phone Reminders */}
-          <div className="rounded-2xl bg-[var(--surface-warm)]/65 px-4 py-3 space-y-2.5">
-            <label className="flex items-center justify-between gap-3 cursor-pointer">
-              <div className="flex items-center gap-2.5">
-                <Bell size={18} className="text-[var(--primary)] shrink-0" />
-                <div>
-                  <div className="text-sm font-bold text-[var(--ink)]">Daily Reminders</div>
-                  <div className="text-xs text-[var(--muted-ink)]">
-                    Gentle check-in preview & browser notifications
+            <div className="divide-y divide-[var(--outline-variant)]/45">
+              {/* Lantern Night Switch */}
+              <div
+                onClick={() => {
+                  const next = !isLanternNight;
+                  setDraft((d) => ({ ...d, darkModeEnabled: next }));
+                  onToggleDarkMode(next);
+                }}
+                className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-[var(--surface-warm)]/90 transition"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
+                    {isLanternNight ? <Moon size={16} /> : <Sun size={16} />}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[var(--ink)]">Lantern Night Theme</div>
+                    <div className="text-xs text-[var(--muted-ink)] leading-snug">
+                      {isLanternNight
+                        ? 'Glowing amber lamp & fireflies'
+                        : 'Sunlit leaves & meadow breeze'}
+                    </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isLanternNight}
+                  aria-label="Toggle Lantern Night Theme"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const next = !isLanternNight;
+                    setDraft((d) => ({ ...d, darkModeEnabled: next }));
+                    onToggleDarkMode(next);
+                  }}
+                  className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 border ${
+                    isLanternNight
+                      ? 'bg-[var(--primary)] border-[var(--primary)]'
+                      : 'bg-[var(--surface-card)] border-[var(--outline-variant)]'
+                  }`}
+                >
+                  <span
+                    className={`block w-4.5 h-4.5 rounded-full transition-transform ${
+                      isLanternNight
+                        ? 'translate-x-5.5 bg-[var(--on-primary)]'
+                        : 'translate-x-0.5 bg-[var(--muted-ink)]/70'
+                    }`}
+                  />
+                </button>
               </div>
-              <input
-                type="checkbox"
-                checked={draft.notificationsEnabled}
-                onChange={(e) =>
-                  updateAndSave({ ...draft, notificationsEnabled: e.target.checked })
-                }
-                className="w-5 h-5 accent-[var(--primary)] cursor-pointer shrink-0"
-              />
-            </label>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => updateAndSave({ ...draft, reminderHour: 9 })}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer border ${
-                  draft.reminderHour === 9
-                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)]'
-                }`}
-              >
-                Morning (9 AM)
-              </button>
-              <button
-                type="button"
-                onClick={() => updateAndSave({ ...draft, reminderHour: 20 })}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer border ${
-                  draft.reminderHour === 20
-                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)]'
-                }`}
-              >
-                Lantern (8 PM)
-              </button>
-              <button
-                type="button"
-                onClick={onSendTestNotification}
-                className="ml-auto px-3 py-1.5 rounded-full bg-[var(--secondary-container)] text-[var(--on-secondary-container)] text-xs font-bold cursor-pointer hover:brightness-95"
-              >
-                Test Reminder
-              </button>
+              {/* Phone Reminders */}
+              <div className="px-4 py-3 space-y-2.5">
+                <div
+                  onClick={() =>
+                    updateAndSave({ ...draft, notificationsEnabled: !draft.notificationsEnabled })
+                  }
+                  className="flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-[var(--secondary-container)] text-[var(--on-secondary-container)] flex items-center justify-center shrink-0">
+                      <Bell size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[var(--ink)]">Phone Reminders</div>
+                      <div className="text-xs text-[var(--muted-ink)] leading-snug">
+                        Bill due dates &amp; gentle check-ins
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={draft.notificationsEnabled}
+                    aria-label="Toggle Phone Reminders"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateAndSave({ ...draft, notificationsEnabled: !draft.notificationsEnabled });
+                    }}
+                    className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 border ${
+                      draft.notificationsEnabled
+                        ? 'bg-[var(--primary)] border-[var(--primary)]'
+                        : 'bg-[var(--surface-card)] border-[var(--outline-variant)]'
+                    }`}
+                  >
+                    <span
+                      className={`block w-4.5 h-4.5 rounded-full transition-transform ${
+                        draft.notificationsEnabled
+                          ? 'translate-x-5.5 bg-[var(--on-primary)]'
+                          : 'translate-x-0.5 bg-[var(--muted-ink)]/70'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {draft.notificationsEnabled && (
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => updateAndSave({ ...draft, reminderHour: 9 })}
+                      className={`py-2 px-3 rounded-full text-xs font-bold cursor-pointer border transition inline-flex items-center justify-center gap-1.5 ${
+                        draft.reminderHour === 9
+                          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                          : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)] hover:border-[var(--primary)]/50'
+                      }`}
+                    >
+                      <Sun size={13} />
+                      <span>Morning • 9 AM</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateAndSave({ ...draft, reminderHour: 20 })}
+                      className={`py-2 px-3 rounded-full text-xs font-bold cursor-pointer border transition inline-flex items-center justify-center gap-1.5 ${
+                        draft.reminderHour === 20
+                          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                          : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)] hover:border-[var(--primary)]/50'
+                      }`}
+                    >
+                      <Moon size={13} />
+                      <span>Lantern • 8 PM</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Quick Action Buttons */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* Sanctuary Tools */}
+          <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={() => {
                 onDismiss();
                 onOpenCategories();
               }}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--surface-warm)]/70 border border-[var(--outline-variant)]/60 py-3 px-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer"
+              className="flex flex-col items-center justify-center gap-2 rounded-[22px] bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/60 py-3.5 px-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--primary)] transition cursor-pointer"
             >
-              <FolderOpen size={17} className="text-[var(--primary)]" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--secondary-container)] text-[var(--on-secondary-container)] flex items-center justify-center">
+                <FolderOpen size={17} />
+              </div>
               <span>Categories</span>
             </button>
             <button
@@ -1228,261 +1779,44 @@ export const PayCycleSettingsSheet: React.FC<{
                 onDismiss();
                 onOpenWelcome();
               }}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--surface-warm)]/70 border border-[var(--outline-variant)]/60 py-3 px-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer"
+              className="flex flex-col items-center justify-center gap-2 rounded-[22px] bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/60 py-3.5 px-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--primary)] transition cursor-pointer"
             >
-              <BookOpen size={17} className="text-[var(--secondary)]" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center">
+                <BookOpen size={17} />
+              </div>
               <span>Story</span>
             </button>
             <button
               type="button"
               onClick={() => setShowResetConfirm(true)}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--error-container)]/35 border border-[var(--error)]/30 py-3 px-2 text-xs font-bold text-[var(--error)] hover:bg-[var(--error-container)]/55 cursor-pointer"
+              className="flex flex-col items-center justify-center gap-2 rounded-[22px] bg-[var(--error-container)]/30 border border-[var(--error)]/30 py-3.5 px-2 text-xs font-bold text-[var(--error)] hover:bg-[var(--error-container)]/50 transition cursor-pointer"
             >
-              <AlertTriangle size={17} />
+              <div className="w-9 h-9 rounded-xl bg-[var(--error-container)] text-[var(--error)] flex items-center justify-center">
+                <RotateCcw size={17} />
+              </div>
               <span>Start Fresh</span>
             </button>
           </div>
 
-          {/* Payday Countdown Accordion (Optional) */}
-          <div className="rounded-[22px] bg-[var(--surface-warm)]/55 border border-[var(--outline-variant)]/70 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowPaydayAccordion((v) => !v)}
-              className="w-full px-4 py-3 flex items-center justify-between text-left cursor-pointer"
-            >
-              <div>
-                <div className="text-sm font-bold text-[var(--ink)]">
-                  Payday Countdown (Optional)
-                </div>
-                <div className="text-xs text-[var(--muted-ink)]">
-                  {draft.showPaydayCountdown
-                    ? `${PAY_CYCLE_TYPE_LABELS[draft.cycleType]} schedule active`
-                    : 'Hidden — simple total balance mode'}
-                </div>
-              </div>
-              {showPaydayAccordion ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
-
-            {showPaydayAccordion && (
-              <div className="px-4 pb-4 pt-2 space-y-3 border-t border-[var(--outline-variant)]/50">
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <span className="text-xs font-bold text-[var(--ink)]">
-                    Show Payday Countdown on Home
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={draft.showPaydayCountdown}
-                    onChange={(e) =>
-                      updateAndSave({ ...draft, showPaydayCountdown: e.target.checked })
-                    }
-                    className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
-                  />
-                </label>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {(Object.keys(PAY_CYCLE_TYPE_LABELS) as PayCycleType[]).map((ct) => (
-                    <button
-                      key={ct}
-                      type="button"
-                      onClick={() => updateAndSave({ ...draft, cycleType: ct })}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                        draft.cycleType === ct
-                          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                          : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)]'
-                      }`}
-                    >
-                      {PAY_CYCLE_TYPE_LABELS[ct]}
-                    </button>
-                  ))}
-                </div>
-
-                {draft.cycleType === 'WEEKLY' && (
-                  <div>
-                    <div className="text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-                      Weekly Payday
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WEEKDAY_CHOICES.map((w) => (
-                        <button
-                          key={w.jsDow}
-                          type="button"
-                          onClick={() =>
-                            updateAndSave({ ...draft, weeklyPayDayOfWeek: w.jsDow })
-                          }
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${
-                            draft.weeklyPayDayOfWeek === w.jsDow
-                              ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                              : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--ink)]'
-                          }`}
-                        >
-                          {w.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {draft.cycleType === 'BI_WEEKLY' && (
-                  <div>
-                    <div className="text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-                      Bi-Weekly Anchor Payday (repeats every 14 days)
-                    </div>
-                    <label className="relative inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xs font-bold text-[var(--ink)] cursor-pointer">
-                      <Calendar size={14} className="text-[var(--primary)]" />
-                      <span>{PayCycleCalculator.formatFullDate(draft.biWeeklyAnchorMillis)}</span>
-                      <input
-                        type="date"
-                        value={toDateInputValue(draft.biWeeklyAnchorMillis)}
-                        onChange={(e) => {
-                          const parsed = fromDateInputValue(e.target.value);
-                          if (parsed !== null) {
-                            updateAndSave({ ...draft, biWeeklyAnchorMillis: parsed });
-                          }
-                        }}
-                        className="absolute inset-0 opacity-0 cursor-pointer"
-                        aria-label="Pick bi-weekly anchor date"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                {draft.cycleType === 'SEMI_MONTHLY' && (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAndSave({
-                            ...draft,
-                            firstPayDay: 15,
-                            secondPayDay: 30,
-                            isEndOfMonthSecond: true,
-                          })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xs font-bold cursor-pointer"
-                      >
-                        15th & EOM
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAndSave({
-                            ...draft,
-                            firstPayDay: 10,
-                            secondPayDay: 25,
-                            isEndOfMonthSecond: false,
-                          })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xs font-bold cursor-pointer"
-                      >
-                        10th & 25th
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAndSave({
-                            ...draft,
-                            firstPayDay: 5,
-                            secondPayDay: 20,
-                            isEndOfMonthSecond: false,
-                          })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xs font-bold cursor-pointer"
-                      >
-                        5th & 20th
-                      </button>
-                    </div>
-                    <StepperNumber
-                      label="First Payday"
-                      value={draft.firstPayDay}
-                      min={1}
-                      max={31}
-                      onChange={(v) => updateAndSave({ ...draft, firstPayDay: v })}
-                    />
-                    <StepperNumber
-                      label="Second Payday"
-                      value={draft.secondPayDay}
-                      min={1}
-                      max={31}
-                      disabled={draft.isEndOfMonthSecond}
-                      onChange={(v) => updateAndSave({ ...draft, secondPayDay: v })}
-                    />
-                    <label className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-card)] px-3.5 py-2 cursor-pointer">
-                      <span className="text-xs font-bold text-[var(--ink)]">
-                        Second payday is End of Month
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={draft.isEndOfMonthSecond}
-                        onChange={(e) =>
-                          updateAndSave({ ...draft, isEndOfMonthSecond: e.target.checked })
-                        }
-                        className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                {draft.cycleType === 'MONTHLY' && (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      {[1, 15, 25, 31].map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => updateAndSave({ ...draft, firstPayDay: d })}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                            draft.firstPayDay === d
-                              ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                              : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--ink)]'
-                          }`}
-                        >
-                          {d === 31 ? 'End of Month' : `${d}th`}
-                        </button>
-                      ))}
-                    </div>
-                    <StepperNumber
-                      label="Monthly Payday"
-                      value={draft.firstPayDay}
-                      min={1}
-                      max={31}
-                      onChange={(v) => updateAndSave({ ...draft, firstPayDay: v })}
-                    />
-                  </div>
-                )}
-
-                {(draft.cycleType === 'SEMI_MONTHLY' || draft.cycleType === 'MONTHLY') && (
-                  <label className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-card)] px-3.5 py-2 cursor-pointer">
-                    <span className="text-xs font-bold text-[var(--ink)]">
-                      Shift weekend paydays to Friday
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={draft.adjustForWeekends}
-                      onChange={(e) =>
-                        updateAndSave({ ...draft, adjustForWeekends: e.target.checked })
-                      }
-                      className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
-                    />
-                  </label>
-                )}
-              </div>
-            )}
-          </div>
+          <PWAInstallButton variant="card" />
 
           {/* Poetic Quote + Lester Bucag Tribute */}
           <button
             type="button"
             onClick={() => setQuoteIdx((i) => (i + 1) % POETIC_QUOTES.length)}
-            className="w-full text-left rounded-2xl bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/60 p-3.5 cursor-pointer hover:border-[var(--primary)]/50 transition"
+            className={`w-full text-left rounded-[22px] border p-4 cursor-pointer transition relative overflow-hidden ${
+              isLanternNight
+                ? 'bg-gradient-to-br from-[#1C1A16] via-[#181B20] to-[#131B22] border-[#4A3C22]/70 hover:border-[var(--primary)]/60'
+                : 'bg-[var(--surface-warm)]/55 border-[var(--outline-variant)]/60 hover:border-[var(--primary)]/50'
+            }`}
           >
             <p className="font-display italic text-xs text-[var(--ink)] leading-relaxed">
               “{POETIC_QUOTES[quoteIdx]}”
             </p>
-            <div className="mt-2 pt-2 border-t border-[var(--outline-variant)]/40 flex items-center justify-between text-[11px] text-[var(--muted-ink)]">
-              <span className="inline-flex items-center gap-1 font-semibold">
-                <Heart size={12} className="text-[var(--error)]" />
-                Crafted with calm by Lester Bucag
+            <div className="mt-2.5 pt-2 border-t border-[var(--outline-variant)]/40 flex items-center justify-between text-[11px] text-[var(--muted-ink)]">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Sprout size={13} className="text-[var(--primary)]" />
+                Crafted by <strong className="text-[var(--ink)] font-bold">Lester Bucag</strong>
               </span>
               <span className="text-[10px] font-bold text-[var(--primary)]">Tap for note</span>
             </div>
@@ -1491,9 +1825,10 @@ export const PayCycleSettingsSheet: React.FC<{
           <button
             type="button"
             onClick={onDismiss}
-            className="w-full h-11 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm cursor-pointer"
+            className="w-full h-12 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-sm hover:brightness-95 transition cursor-pointer inline-flex items-center justify-center gap-1.5"
           >
-            Done
+            <Check size={16} />
+            <span>Done</span>
           </button>
         </div>
       </ModalContainer>
@@ -1637,3 +1972,4 @@ export const MonthlyBudgetGuideDialog: React.FC<{
     </ModalContainer>
   );
 };
+

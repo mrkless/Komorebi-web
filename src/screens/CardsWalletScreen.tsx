@@ -31,15 +31,15 @@ export const CardsWalletScreen: React.FC<{
       {/* Header Row */}
       <div className="flex items-center justify-between gap-3">
         <SectionHeading
-          title="Cards & Wallets"
-          subtitle="Bank cards, e-wallets, and physical cash"
+          title="Cash & Bank Cards"
+          subtitle={`${cards.length} active wallet(s)`}
         />
         <button
           type="button"
           onClick={onAddCardClick}
-          className="h-11 px-4 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition whitespace-nowrap"
+          className="h-10 px-4 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition whitespace-nowrap shadow-xs"
         >
-          <Plus size={16} />
+          <Plus size={15} strokeWidth={2.4} />
           <span>Add Wallet</span>
         </button>
       </div>
@@ -71,8 +71,8 @@ export const CardsWalletScreen: React.FC<{
             <div
               className={`rounded-2xl px-3.5 py-2.5 ${
                 isLanternNight
-                  ? 'bg-[#3A321F]/80 border border-[#5B4D2B]/60'
-                  : 'bg-[#FFF5C8] border border-[#F0E2A4]'
+                  ? 'bg-[#233728]/85 border border-[#37583F]/65'
+                  : 'bg-[#E2F4DF] border border-[#C6E4C1]/85'
               }`}
             >
               <div className="text-[11px] font-medium text-[var(--muted-ink)]">Cash</div>
@@ -84,8 +84,8 @@ export const CardsWalletScreen: React.FC<{
             <div
               className={`rounded-2xl px-3.5 py-2.5 ${
                 isLanternNight
-                  ? 'bg-[#1F3527]/80 border border-[#355A42]/60'
-                  : 'bg-[#E2F4DF] border border-[#C6E4C1]'
+                  ? 'bg-[#1D303C]/85 border border-[#304E61]/65'
+                  : 'bg-[#E1F3FA] border border-[#C5E5F2]/85'
               }`}
             >
               <div className="text-[11px] font-medium text-[var(--muted-ink)]">

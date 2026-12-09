@@ -1,334 +1,325 @@
-import React, { useMemo, useState } from 'react';
-import { Calendar, Play, Plus } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Droplet, Pencil, Plus, Sprout } from 'lucide-react';
 import {
   BankCard,
-  Category,
-  RECURRING_FREQUENCY_LABELS,
-  RecurringRule,
+  PLANT_TYPE_LABELS,
   SavingsGoal,
   toPastelSwatch,
 } from '../types/models';
 import { CurrencyFormatter } from '../domain/currencyFormatter';
-import { PayCycleCalculator } from '../domain/payCycleCalculator';
-import { SectionHeading, SproutProgressRing } from '../components/GhibliMotion';
+import {
+  AnimatedPesoText,
+  PlantPotIllustration,
+  getPlantGrowthStage,
+} from '../components/GhibliMotion';
 
 export const SanctuaryScreen: React.FC<{
   goals: SavingsGoal[];
-  recurringRules: RecurringRule[];
   cards: BankCard[];
-  categories: Category[];
   isLanternNight: boolean;
+  wateringGoalId?: number | null;
   onAddGoalClick: () => void;
   onEditGoalClick: (goal: SavingsGoal) => void;
   onContributeGoalClick: (goal: SavingsGoal) => void;
-  onAddRuleClick: () => void;
-  onEditRuleClick: (rule: RecurringRule) => void;
-  onToggleRuleActive: (ruleId: number) => void;
-  onPostRuleNow: (ruleId: number) => void;
 }> = ({
   goals,
-  recurringRules,
-  cards,
-  categories,
+  cards: _cards,
+  isLanternNight,
+  wateringGoalId = null,
   onAddGoalClick,
   onEditGoalClick,
   onContributeGoalClick,
-  onAddRuleClick,
-  onEditRuleClick,
-  onToggleRuleActive,
-  onPostRuleNow,
 }) => {
-  const [tab, setTab] = useState<'GOALS' | 'RECURRING'>('GOALS');
-
-  const cardMap = useMemo(() => {
-    const map = new Map<number, BankCard>();
-    cards.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [cards]);
-
-  const categoryMap = useMemo(() => {
-    const map = new Map<number, Category>();
-    categories.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [categories]);
-
-  const totalSaved = useMemo(
-    () => goals.reduce((acc, g) => acc + g.currentSavedCentavos, 0),
-    [goals],
-  );
+  const stats = useMemo(() => {
+    const totalSaved = goals.reduce((acc, g) => acc + g.currentSavedCentavos, 0);
+    const fullBloomCount = goals.filter(
+      (g) => g.isCompleted || g.currentSavedCentavos >= g.targetAmountCentavos,
+    ).length;
+    const growingCount = Math.max(0, goals.length - fullBloomCount);
+    const avgGrowthPct =
+      goals.length > 0
+        ? Math.round(
+            goals.reduce((acc, g) => {
+              const ratio =
+                g.targetAmountCentavos > 0
+                  ? Math.min(1, g.currentSavedCentavos / g.targetAmountCentavos)
+                  : 0;
+              return acc + ratio * 100;
+            }, 0) / goals.length,
+          )
+        : 0;
+    return { totalSaved, fullBloomCount, growingCount, avgGrowthPct };
+  }, [goals]);
 
   return (
     <div className="space-y-4">
-      {/* Header */}
+      {/* Header Row */}
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-medium text-[var(--ink)]">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl sm:text-2xl font-medium text-[var(--ink)] leading-tight">
             Savings Sanctuary
           </h2>
-          <p className="text-xs text-[var(--muted-ink)]">Nurture your monthly sprouts</p>
+          <p className="text-[11px] sm:text-xs font-medium text-[var(--muted-ink)] mt-0.5">
+            Every save helps your garden bloom
+          </p>
         </div>
 
         <button
           type="button"
-          onClick={tab === 'GOALS' ? onAddGoalClick : onAddRuleClick}
-          className="h-10 px-4 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:brightness-95 transition whitespace-nowrap"
+          onClick={onAddGoalClick}
+          className="h-10 px-4 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition whitespace-nowrap shadow-xs"
         >
-          <Plus size={15} />
-          <span>{tab === 'GOALS' ? 'New Goal' : 'Add Schedule'}</span>
+          <Plus size={15} strokeWidth={2.4} />
+          <span>Plant Goal</span>
         </button>
       </div>
 
-      {/* Segmented Tabs */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => setTab('GOALS')}
-          className={`h-10 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition border whitespace-nowrap ${
-            tab === 'GOALS'
-              ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)] border-[var(--primary)]/35'
-              : 'bg-[var(--surface-card)] text-[var(--muted-ink)] border-[var(--outline-variant)]'
-          }`}
-        >
-          <span>Goals ({goals.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('RECURRING')}
-          className={`h-10 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition border whitespace-nowrap ${
-            tab === 'RECURRING'
-              ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)] border-[var(--primary)]/35'
-              : 'bg-[var(--surface-card)] text-[var(--muted-ink)] border-[var(--outline-variant)]'
-          }`}
-        >
-          <span>Recurring ({recurringRules.length})</span>
-        </button>
-      </div>
+      {/* Hero Garden Summary Card */}
+      <section className="rounded-[28px] overflow-hidden bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 shadow-[0_6px_24px_-10px_rgba(34,44,34,0.1)]">
+        <div className="relative h-28 sm:h-32 w-full overflow-hidden">
+          <img
+            src="/images/img_savings_sprout.jpg"
+            alt="Savings garden sprout jar illustration"
+            className="w-full h-full object-cover"
+            referrerPolicy="no-referrer"
+          />
+          <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/65 to-transparent" />
+        </div>
 
-      {tab === 'GOALS' ? (
-        <div className="space-y-4">
-          {goals.length === 0 ? (
-            <div className="rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-5 text-center space-y-3 shadow-xs">
-              <div className="rounded-2xl overflow-hidden h-40 w-full">
-                <img
-                  src="/images/img_savings_sprout.jpg"
-                  alt="Savings garden sprout illustration"
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="font-display text-lg font-medium text-[var(--ink)] pt-1">
-                Plant your first savings goal
-              </div>
-              <p className="text-xs text-[var(--muted-ink)] max-w-xs mx-auto">
-                Save for an emergency fund, travel, or anything special.
-              </p>
-              <button
-                type="button"
-                onClick={onAddGoalClick}
-                className="h-10 px-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold cursor-pointer hover:brightness-95 transition"
-              >
-                New Goal
-              </button>
+        <div className="px-4 sm:px-5 pb-4 pt-0.5 space-y-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted-ink)]">
+              Total Nurtured in Garden
             </div>
-          ) : (
-            <>
-              {/* Garden Banner */}
-              <div className="relative rounded-[26px] overflow-hidden border border-[var(--outline-variant)] shadow-sm">
-                <img
-                  src="/images/img_savings_sprout.jpg"
-                  alt="Savings garden sprout illustration"
-                  className="w-full h-36 object-cover"
-                  referrerPolicy="no-referrer"
-                />
+            <AnimatedPesoText
+              targetCentavos={stats.totalSaved}
+              className="font-display text-[30px] sm:text-3xl font-semibold tracking-tight text-[var(--ink)] block leading-tight mt-0.5"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div
+              className={`rounded-2xl px-2.5 sm:px-3 py-2 ${
+                isLanternNight
+                  ? 'bg-[#233728]/85 border border-[#37583F]/65'
+                  : 'bg-[#DFF2DC] border border-[#C6E5C1]/85'
+              }`}
+            >
+              <div className="text-[10px] sm:text-[11px] font-medium text-[var(--muted-ink)] truncate">
+                Growing
+              </div>
+              <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {stats.growingCount}
+              </div>
+            </div>
+
+            <div
+              className={`rounded-2xl px-2.5 sm:px-3 py-2 ${
+                isLanternNight
+                  ? 'bg-[#3A301D]/85 border border-[#5B4B2B]/65'
+                  : 'bg-[#FEF3C6] border border-[#F5E19A]/85'
+              }`}
+            >
+              <div className="text-[10px] sm:text-[11px] font-medium text-[var(--muted-ink)] truncate">
+                Full Bloom
+              </div>
+              <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {stats.fullBloomCount}
+              </div>
+            </div>
+
+            <div
+              className={`rounded-2xl px-2.5 sm:px-3 py-2 ${
+                isLanternNight
+                  ? 'bg-[#1D303C]/85 border border-[#304E61]/65'
+                  : 'bg-[#E1F3FA] border border-[#C5E5F2]/85'
+              }`}
+            >
+              <div className="text-[10px] sm:text-[11px] font-medium text-[var(--muted-ink)] truncate">
+                Avg Growth
+              </div>
+              <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {stats.avgGrowthPct}%
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Empty State or Growing Plant Cards */}
+      {goals.length === 0 ? (
+        <section className="rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-6 py-8 text-center space-y-3.5 shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-[#EEF7EA] dark:bg-[#233224] border border-[var(--outline-variant)]/50 flex items-center justify-center mx-auto">
+            <PlantPotIllustration plantType="SUNFLOWER" progress={0.15} size={46} />
+          </div>
+          <div className="space-y-1">
+            <div className="font-display text-lg font-medium text-[var(--ink)]">
+              Plant your first savings goal
+            </div>
+            <p className="text-xs text-[var(--muted-ink)] max-w-xs mx-auto leading-relaxed">
+              Choose from 5 flowers or 5 trees and watch your plant grow from seedling to full bloom every time you water &amp; save.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onAddGoalClick}
+            className="h-10 px-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:brightness-95 active:scale-95 transition"
+          >
+            <Sprout size={15} />
+            <span>Plant Goal</span>
+          </button>
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {goals.map((goal) => {
+            const sw = toPastelSwatch(goal.pastelColorKey);
+            const progress =
+              goal.targetAmountCentavos > 0
+                ? goal.currentSavedCentavos / goal.targetAmountCentavos
+                : 0;
+            const pct = Math.min(100, Math.round(progress * 100));
+            const remaining = Math.max(0, goal.targetAmountCentavos - goal.currentSavedCentavos);
+            const stageInfo = getPlantGrowthStage(progress);
+            const isWatering = wateringGoalId === goal.id;
+
+            const plantLabel = PLANT_TYPE_LABELS[goal.plantType ?? 'SUNFLOWER'];
+
+            return (
+              <div
+                key={goal.id}
+                onClick={() => onEditGoalClick(goal)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onEditGoalClick(goal);
+                  }
+                }}
+                className="relative overflow-hidden rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 p-4 space-y-3 hover:border-[var(--primary)] transition cursor-pointer shadow-[0_6px_20px_-10px_rgba(34,44,34,0.12)]"
+              >
+                {/* Subtle pastel ambient wash */}
                 <div
-                  className="absolute inset-0"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full opacity-25 dark:opacity-15"
                   style={{
-                    background:
-                      'linear-gradient(95deg, rgba(16,32,20,0.84) 0%, rgba(16,32,20,0.56) 60%, rgba(16,32,20,0.28) 100%)',
+                    background: `radial-gradient(circle, ${sw.gradientEnd}, transparent 72%)`,
                   }}
                 />
-                <div className="absolute inset-0 p-5 flex flex-col justify-center text-[#FFFBF2]">
-                  <div className="text-xs font-bold text-[#DCEFC9]">Savings Garden</div>
-                  <div className="font-display text-2xl sm:text-3xl font-semibold tabular-nums mt-0.5">
-                    {CurrencyFormatter.formatPeso(totalSaved)}
-                  </div>
-                  <div className="text-xs text-white/85 mt-1">
-                    {`${goals.filter((g) => g.isCompleted).length} of ${goals.length} goals blossomed`}
-                  </div>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {goals.map((goal) => {
-                const sw = toPastelSwatch(goal.pastelColorKey);
-                const progress =
-                  goal.targetAmountCentavos > 0
-                    ? goal.currentSavedCentavos / goal.targetAmountCentavos
-                    : 0;
-                const pct = Math.min(100, Math.round(progress * 100));
-                const linkedCard = goal.linkedCardId ? cardMap.get(goal.linkedCardId) : undefined;
-
-                return (
-                  <div
-                    key={goal.id}
-                    onClick={() => onEditGoalClick(goal)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onEditGoalClick(goal);
-                      }
-                    }}
-                    className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/80 p-4 flex items-center gap-3.5 hover:border-[var(--primary)] transition cursor-pointer"
-                  >
-                    <SproutProgressRing
-                      progress={progress}
-                      ringColor={sw.chartFill}
-                      trackColor="var(--surface-warm)"
-                      iconTint={sw.chartFill}
-                      size={58}
-                      strokeWidth={6}
+                <div className="relative z-10 flex items-start gap-3.5">
+                  {/* Sunlit Terrarium Plant Window */}
+                  <div className="relative w-[86px] h-[98px] rounded-2xl border border-[var(--outline-variant)]/55 bg-gradient-to-b from-[#E9F5FA] via-[#F5FAEE] to-[#E4F0DF] dark:from-[#1B2B33] dark:via-[#222B23] dark:to-[#1C271E] flex flex-col items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                    {/* Soft sun glow */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-3 -left-3 w-12 h-12 rounded-full"
+                      style={{
+                        background: isLanternNight
+                          ? 'radial-gradient(circle, rgba(245,186,98,0.28), transparent 70%)'
+                          : 'radial-gradient(circle, rgba(255,244,185,0.85), transparent 70%)',
+                      }}
                     />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-[var(--ink)] truncate">
-                          {goal.name}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] tabular-nums shrink-0">
-                          {pct}%
-                        </span>
-                      </div>
-                      <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5">
-                        {CurrencyFormatter.formatPeso(goal.currentSavedCentavos)}{' '}
-                        <span className="font-normal text-[var(--muted-ink)]">
+                    {/* Gentle grassy mound */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -bottom-3 inset-x-0 h-7 rounded-t-[100%] bg-[#CFE4C6]/70 dark:bg-[#2B3D2D]/70"
+                    />
+                    <div className="relative z-10 -mt-1">
+                      <PlantPotIllustration
+                        plantType={goal.plantType ?? 'SUNFLOWER'}
+                        progress={progress}
+                        size={68}
+                        isWatering={isWatering}
+                      />
+                    </div>
+                    <span className="relative z-10 text-[9px] font-bold tracking-wide text-[var(--muted-ink)] -mt-1">
+                      {plantLabel.split(' ')[0]}
+                    </span>
+                  </div>
+
+                  {/* Goal Details */}
+                  <div className="flex-1 min-w-0 space-y-1.5 pt-0.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-display text-[17px] font-medium text-[var(--ink)] truncate leading-snug">
+                        {goal.name}
+                      </span>
+                      <span
+                        className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 tabular-nums border border-black/5"
+                        style={{
+                          backgroundColor: isLanternNight ? 'var(--primary-container)' : sw.pillBg,
+                          color: isLanternNight ? 'var(--on-primary-container)' : sw.pillInk,
+                        }}
+                      >
+                        {stageInfo.label} • {pct}%
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                      <div>
+                        <span className="text-sm font-bold text-[var(--primary)]">
+                          {CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)}
+                        </span>{' '}
+                        <span className="text-xs font-medium text-[var(--muted-ink)]">
                           / {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[var(--muted-ink)] truncate mt-0.5">
-                        {linkedCard ? `Linked: ${linkedCard.name}` : 'Any wallet'}
-                        {goal.monthlyTargetCentavos > 0
-                          ? ` • ${CurrencyFormatter.formatPesoCompact(goal.monthlyTargetCentavos)}/mo`
-                          : ''}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onContributeGoalClick(goal);
-                      }}
-                      className="h-10 px-3.5 rounded-2xl bg-[var(--primary-container)] text-[var(--on-primary-container)] text-xs font-bold hover:brightness-95 cursor-pointer shrink-0 whitespace-nowrap"
-                    >
-                      + Save
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <SectionHeading
-            title="Recurring Schedules"
-            subtitle="Automated bills, subscriptions, and regular paychecks"
-          />
-
-          {recurringRules.length === 0 ? (
-            <div className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-6 text-center space-y-3">
-              <div className="font-display text-lg font-medium text-[var(--ink)]">
-                No Recurring Schedules Yet
-              </div>
-              <p className="text-xs text-[var(--muted-ink)] max-w-xs mx-auto">
-                Schedule rent, internet, subscriptions, or your 15th & 30th salary so Safe-to-Spend calculates automatically.
-              </p>
-              <button
-                type="button"
-                onClick={onAddRuleClick}
-                className="h-11 px-5 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold cursor-pointer"
-              >
-                Create First Schedule
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {recurringRules.map((rule) => {
-                const cat = rule.categoryId ? categoryMap.get(rule.categoryId) : undefined;
-                const card = cardMap.get(rule.cardId);
-                return (
-                  <div
-                    key={rule.id}
-                    onClick={() => onEditRuleClick(rule)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onEditRuleClick(rule);
-                      }
-                    }}
-                    className={`rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/80 p-4 flex items-center justify-between gap-3 hover:border-[var(--primary)] transition cursor-pointer ${
-                      rule.isActive ? '' : 'opacity-65'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[var(--ink)] truncate">
-                          {rule.title}
+                      {goal.monthlyTargetCentavos > 0 && (
+                        <span className="text-[10px] font-semibold text-[var(--muted-ink)] shrink-0">
+                          {CurrencyFormatter.formatPesoCompact(goal.monthlyTargetCentavos)}/mo
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--surface-warm)] text-[var(--muted-ink)] shrink-0">
-                          {RECURRING_FREQUENCY_LABELS[rule.frequency]}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[var(--muted-ink)] mt-0.5 truncate">
-                        {card?.name ?? 'Wallet'}
-                        {cat ? ` • ${cat.name}` : ''} • Next:{' '}
-                        <span className="inline-flex items-center gap-0.5 font-semibold">
-                          <Calendar size={11} />
-                          {PayCycleCalculator.formatShortDate(rule.nextDueDateMillis)}
-                        </span>
-                      </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-sm font-bold tabular-nums ${
-                          rule.type === 'INCOME' ? 'text-[var(--primary)]' : 'text-[var(--error)]'
-                        }`}
-                      >
-                        {rule.type === 'INCOME' ? '+' : '-'}
-                        {CurrencyFormatter.formatPeso(rule.amountCentavos)}
-                      </span>
-
-                      <button
-                        type="button"
-                        title="Post Now"
-                        aria-label={`Post ${rule.title} now`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPostRuleNow(rule.id);
+                    {/* Growth Progress Bar with Stage Ticks */}
+                    <div className="relative w-full h-2.5 rounded-full bg-[var(--surface-warm)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-700 ease-out"
+                        style={{
+                          width: `${Math.max(pct > 0 ? 4 : 0, pct)}%`,
+                          background: `linear-gradient(90deg, ${sw.gradientEnd}, ${sw.chartFill})`,
                         }}
-                        className="w-10 h-10 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center hover:brightness-95 cursor-pointer"
-                      >
-                        <Play size={15} />
-                      </button>
-
-                      <input
-                        type="checkbox"
-                        checked={rule.isActive}
-                        aria-label={`Toggle ${rule.title} active`}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={() => onToggleRuleActive(rule.id)}
-                        className="w-5 h-5 accent-[var(--primary)] cursor-pointer"
                       />
+                      {[10, 35, 65].map((tick) => (
+                        <span
+                          key={tick}
+                          aria-hidden="true"
+                          style={{ left: `${tick}%` }}
+                          className="absolute inset-y-0 w-px bg-[var(--surface-card)]/65"
+                        />
+                      ))}
+                    </div>
+
+                    <div className="text-[11px] text-[var(--muted-ink)] tabular-nums">
+                      {remaining > 0
+                        ? `${CurrencyFormatter.formatPesoCompact(remaining)} more to full bloom`
+                        : 'In full bloom — goal reached!'}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                </div>
+
+                {/* Footer Row */}
+                <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--outline-variant)]/35">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted-ink)]">
+                    <Pencil size={11} />
+                    <span>Tap card to edit</span>
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onContributeGoalClick(goal);
+                    }}
+                    className="h-9 px-4 rounded-full bg-[#D7EEF8] dark:bg-[#213A4A] border border-[#BEE2F1] dark:border-[#32566D] text-[#133345] dark:text-[#DDF1FA] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 active:scale-95 transition cursor-pointer whitespace-nowrap shadow-xs"
+                  >
+                    <Droplet size={13} fill="currentColor" />
+                    <span>Water &amp; Save</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

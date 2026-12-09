@@ -4,6 +4,8 @@ import {
   BankCard,
   Category,
   LedgerTransaction,
+  RecurringRule,
+  SavingsGoal,
   TRANSACTION_TYPE_LABELS,
   toPastelSwatch,
 } from '../types/models';
@@ -29,15 +31,32 @@ export const TransactionRowCard: React.FC<{
   fromCard?: BankCard;
   toCard?: BankCard;
   goalName?: string;
+  goal?: SavingsGoal;
+  recurringRule?: RecurringRule;
   isLanternNight: boolean;
   onClick: () => void;
-}> = ({ transaction, category, fromCard, toCard, goalName, isLanternNight, onClick }) => {
-  const swatch =
+}> = ({
+  transaction,
+  category,
+  fromCard,
+  toCard,
+  goalName,
+  goal,
+  recurringRule,
+  isLanternNight,
+  onClick,
+}) => {
+  const resolvedColorKey =
     transaction.type === 'TRANSFER'
-      ? toPastelSwatch('SKY_BREEZE')
-      : transaction.type === 'GOAL_CONTRIBUTION'
-        ? toPastelSwatch('BUTTERCREAM')
-        : toPastelSwatch(category?.pastelColorKey ?? 'SAGE_MIST');
+      ? fromCard?.pastelColorKey ?? 'SKY_BREEZE'
+      : transaction.type === 'GOAL_CONTRIBUTION' || (transaction.goalId != null && goal)
+        ? goal?.pastelColorKey ?? 'BUTTERCREAM'
+        : recurringRule?.pastelColorKey ??
+          category?.pastelColorKey ??
+          fromCard?.pastelColorKey ??
+          'SAGE_MIST';
+
+  const swatch = toPastelSwatch(resolvedColorKey);
 
   const iconCircleBg = isLanternNight
     ? mixHex(swatch.pillBg, '#2B221A', 0.24)

@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowDownLeft,
   ArrowLeftRight,
-  ArrowUpRight,
   Check,
-  Filter,
   Leaf,
+  Minus,
   Plus,
+  ReceiptText,
   Search,
   SkipForward,
+  Sprout,
   Wallet,
   X,
 } from 'lucide-react';
@@ -16,6 +16,7 @@ import {
   BankCard,
   Category,
   LedgerTransaction,
+  PLANT_TYPE_LABELS,
   RecurringRule,
   SavingsGoal,
   TRANSACTION_TYPE_LABELS,
@@ -29,9 +30,10 @@ import {
   AnimatedPesoText,
   GhibliSpiritMascot,
   MeadowFloatingMotes,
+  PlantPotIllustration,
   SectionHeading,
   SpiritWhisperBanner,
-  SproutProgressRing,
+  getPlantGrowthStage,
 } from '../components/GhibliMotion';
 import { TransactionRowCard } from '../components/TransactionRowCard';
 
@@ -41,6 +43,7 @@ export const HomeMeadowScreen: React.FC<{
   onAddIncomeClick: () => void;
   onAddExpenseClick: () => void;
   onTransferClick: () => void;
+  onNavigateToBills: () => void;
   onGoalClick: (goal: SavingsGoal) => void;
   onAddGoalClick: () => void;
   onTransactionClick: (tx: LedgerTransaction) => void;
@@ -58,6 +61,7 @@ export const HomeMeadowScreen: React.FC<{
   onAddIncomeClick,
   onAddExpenseClick,
   onTransferClick,
+  onNavigateToBills,
   onGoalClick,
   onAddGoalClick,
   onTransactionClick,
@@ -90,6 +94,12 @@ export const HomeMeadowScreen: React.FC<{
     return map;
   }, [uiState.goals]);
 
+  const ruleMap = useMemo(() => {
+    const map = new Map<number, RecurringRule>();
+    uiState.recurringRules.forEach((r) => map.set(r.id, r));
+    return map;
+  }, [uiState.recurringRules]);
+
   const groupedTransactions = useMemo(() => {
     const groups: { dayLabel: string; items: LedgerTransaction[] }[] = [];
     const byDay = new Map<string, LedgerTransaction[]>();
@@ -105,26 +115,70 @@ export const HomeMeadowScreen: React.FC<{
 
   const moment = PayCycleCalculator.currentDayMoment();
   const whispers = useMemo(() => {
-    const list: string[] = [
-      isLanternNight ? moment.lanternWhisper : moment.meadowWhisper,
-    ];
-    if (uiState.transactions.length === 0) {
-      list.push('Tap + Add or - Spend to plant your first meadow entry.');
-    } else if (uiState.safeToSpendCentavos > 0) {
-      list.push(
-        `You have ${CurrencyFormatter.formatPesoCompact(uiState.safeToSpendCentavos)} comfortably safe to spend.`,
-      );
-    }
+    const list: string[] = [];
+
     if (uiState.pendingConfirmationRules.length > 0) {
       list.push(
-        `${uiState.pendingConfirmationRules.length} scheduled item(s) are waiting for your gentle okay below.`,
+        `${uiState.pendingConfirmationRules.length} scheduled bill(s) are waiting for your gentle okay below.`,
       );
     }
-    if (uiState.payCycleConfig.showPaydayCountdown) {
+
+    if (uiState.transactions.length === 0) {
+      list.push('Tap + Add or - Spend to plant your first meadow entry.');
+    }
+
+    // Spending today & this month
+    if (uiState.spentTodayCentavos === 0 && uiState.transactions.length > 0) {
+      list.push('Zero spending logged today — a quiet no-spend day in the meadow.');
+    } else if (uiState.spentTodayCentavos > 0) {
       list.push(
-        uiState.payCycleWindow.daysUntilNextPayday === 0
-          ? `Happy payday! ${uiState.payCycleWindow.nextPaydayLabel} has arrived.`
-          : `${uiState.payCycleWindow.daysUntilNextPayday} calm days until ${uiState.payCycleWindow.nextPaydayLabel}.`,
+        `You've spent ${CurrencyFormatter.formatPesoCompact(uiState.spentTodayCentavos)} today (${CurrencyFormatter.formatPesoCompact(uiState.thisMonthExpenseCentavos)} this month).`,
+      );
+    }
+
+    // Upcoming active bill
+    const nextBill = [...uiState.recurringRules]
+      .filter((r) => r.isActive && r.type === 'EXPENSE')
+      .sort((a, b) => a.nextDueDateMillis - b.nextDueDateMillis)[0];
+    if (nextBill) {
+      const todayStart = PayCycleCalculator.startOfDay(Date.now());
+      const daysUntil = Math.ceil((nextBill.nextDueDateMillis - todayStart) / 86_400_000);
+      if (daysUntil <= 0) {
+        list.push(
+          `“${nextBill.title}” (${CurrencyFormatter.formatPesoCompact(nextBill.amountCentavos)}) is due today in Bills.`,
+        );
+      } else if (daysUntil <= 7) {
+        list.push(
+          `“${nextBill.title}” (${CurrencyFormatter.formatPesoCompact(nextBill.amountCentavos)}) is coming up in ${daysUntil} day${daysUntil === 1 ? '' : 's'}.`,
+        );
+      } else {
+        list.push(
+          `Next bill: “${nextBill.title}” (${CurrencyFormatter.formatPesoCompact(nextBill.amountCentavos)}) on ${PayCycleCalculator.formatShortDate(nextBill.nextDueDateMillis)}.`,
+        );
+      }
+    }
+
+    // Wallet & balance snapshot
+    if (uiState.cards.length === 0) {
+      list.push('Visit Wallets to set up your first cash pouch or bank card.');
+    } else if (uiState.cashBalanceCentavos > 0 && uiState.bankCardsBalanceCentavos > 0) {
+      list.push(
+        `Your ${CurrencyFormatter.formatPesoCompact(uiState.totalLiquidBalanceCentavos)} is split across ${CurrencyFormatter.formatPesoCompact(uiState.cashBalanceCentavos)} cash and ${CurrencyFormatter.formatPesoCompact(uiState.bankCardsBalanceCentavos)} in cards.`,
+      );
+    } else if (uiState.safeToSpendCentavos > 0) {
+      const topWallet = [...uiState.cards].sort((a, b) => b.balanceCentavos - a.balanceCentavos)[0];
+      if (topWallet) {
+        list.push(
+          `${topWallet.name} currently holds ${CurrencyFormatter.formatPesoCompact(topWallet.balanceCentavos)}.`,
+        );
+      }
+    }
+
+    // Savings Garden progress
+    const completedCount = uiState.goals.filter((g) => g.isCompleted).length;
+    if (completedCount > 0) {
+      list.push(
+        `${completedCount} plant${completedCount === 1 ? ' has' : 's have'} reached full bloom in your Savings Garden!`,
       );
     }
     const activeGoal = uiState.goals.find((g) => !g.isCompleted);
@@ -132,18 +186,77 @@ export const HomeMeadowScreen: React.FC<{
       const pct = Math.round(
         (activeGoal.currentSavedCentavos / Math.max(1, activeGoal.targetAmountCentavos)) * 100,
       );
-      list.push(`“${activeGoal.name}” is ${pct}% blossomed — every peso helps.`);
+      const remaining = Math.max(
+        0,
+        activeGoal.targetAmountCentavos - activeGoal.currentSavedCentavos,
+      );
+      if (pct >= 80) {
+        list.push(
+          `“${activeGoal.name}” is almost in full bloom (${pct}%) — just ${CurrencyFormatter.formatPesoCompact(remaining)} to go!`,
+        );
+      } else if (pct > 0) {
+        list.push(
+          `“${activeGoal.name}” is ${pct}% grown (${CurrencyFormatter.formatPesoCompact(remaining)} left to bloom).`,
+        );
+      } else {
+        list.push(`“${activeGoal.name}” is waiting for its first drop of water in Goals.`);
+      }
+    } else if (uiState.goals.length === 0) {
+      list.push('Plant a savings goal in Goals to watch it sprout as you save.');
     }
+
+    // Top spending category & cashflow surplus
+    const topCategory = uiState.analyticsSnapshot.categorySlices[0];
+    if (topCategory) {
+      list.push(
+        `Most of your spending went to ${topCategory.categoryName} (${CurrencyFormatter.formatPesoCompact(topCategory.amountCentavos)} • ${Math.round(topCategory.sharePercent)}%).`,
+      );
+    }
+    if (uiState.analyticsSnapshot.calmDaysInWeekCount >= 2) {
+      list.push(
+        `You've had ${uiState.analyticsSnapshot.calmDaysInWeekCount} calm low-spend days this week.`,
+      );
+    }
+    if (uiState.currentCycleIncomeCentavos > uiState.currentCycleExpenseCentavos) {
+      const surplus = uiState.currentCycleIncomeCentavos - uiState.currentCycleExpenseCentavos;
+      list.push(
+        `You've kept ${CurrencyFormatter.formatPesoCompact(surplus)} more than you spent this cycle.`,
+      );
+    }
+
+    // Ambient Ghibli whisper + varied cozy reminder
+    list.push(isLanternNight ? moment.lanternWhisper : moment.meadowWhisper);
+    const cozyReflections = isLanternNight
+      ? [
+          'Evening lantern check-ins keep tomorrow morning light and worry-free.',
+          'Even small coins saved tonight help your garden bloom by morning.',
+        ]
+      : [
+          'Sunlight through quiet leaves — small mindful choices build calm seasons.',
+          'Every peso tracked is a little seed of clarity for your week.',
+        ];
+    const reflectionIdx = (new Date().getDate() + uiState.transactions.length) % cozyReflections.length;
+    list.push(cozyReflections[reflectionIdx]);
+
     return list;
   }, [
     isLanternNight,
     moment,
     uiState.transactions.length,
+    uiState.spentTodayCentavos,
+    uiState.thisMonthExpenseCentavos,
+    uiState.recurringRules,
+    uiState.cards,
+    uiState.cashBalanceCentavos,
+    uiState.bankCardsBalanceCentavos,
+    uiState.totalLiquidBalanceCentavos,
     uiState.safeToSpendCentavos,
     uiState.pendingConfirmationRules.length,
-    uiState.payCycleConfig.showPaydayCountdown,
-    uiState.payCycleWindow,
     uiState.goals,
+    uiState.analyticsSnapshot.categorySlices,
+    uiState.analyticsSnapshot.calmDaysInWeekCount,
+    uiState.currentCycleIncomeCentavos,
+    uiState.currentCycleExpenseCentavos,
   ]);
 
   const hasActiveFilters =
@@ -152,24 +265,24 @@ export const HomeMeadowScreen: React.FC<{
     uiState.ledgerFilter.selectedCardId !== null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Hero Balance Card */}
-      <section className="rounded-[28px] overflow-hidden bg-[var(--surface-card)] border border-[var(--outline-variant)] shadow-sm">
-        <div className="relative h-28 w-full overflow-hidden">
+      <section className="rounded-[28px] overflow-hidden bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 shadow-[0_6px_24px_-10px_rgba(34,44,34,0.1)]">
+        <div className="relative h-28 sm:h-32 w-full overflow-hidden">
           <img
             src={isLanternNight ? '/images/img_lantern_banner.jpg' : '/images/img_meadow_banner.jpg'}
             alt="Komorebi balance banner"
             className="w-full h-full object-cover transition-opacity duration-500"
             referrerPolicy="no-referrer"
           />
-          <MeadowFloatingMotes isLanternNight={isLanternNight} className="opacity-70" />
-          <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/50 to-transparent" />
+          <MeadowFloatingMotes isLanternNight={isLanternNight} className="opacity-65" />
+          <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/65 to-transparent" />
         </div>
 
-        <div className="px-5 pb-5 pt-1 space-y-3">
+        <div className="px-5 pb-5 pt-0.5 space-y-3.5">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-[var(--muted-ink)]">Total Balance</span>
-            <span className="text-[11px] text-[var(--muted-ink)] tabular-nums">
+            <span className="text-[11px] font-medium text-[var(--muted-ink)] tabular-nums">
               Cash {CurrencyFormatter.formatPesoCompact(uiState.cashBalanceCentavos)} • Cards{' '}
               {CurrencyFormatter.formatPesoCompact(uiState.bankCardsBalanceCentavos)}
             </span>
@@ -177,51 +290,99 @@ export const HomeMeadowScreen: React.FC<{
 
           <AnimatedPesoText
             targetCentavos={uiState.totalLiquidBalanceCentavos}
-            className="font-display text-3xl font-semibold tracking-tight text-[var(--ink)] block"
+            className="font-display text-[32px] sm:text-4xl font-semibold tracking-tight text-[var(--ink)] block leading-none"
           />
 
-          <div
-            className={`rounded-2xl px-3.5 py-2.5 flex items-center justify-between ${
-              isLanternNight
-                ? 'bg-[#2B3D2E]/80 border border-[#3E5C43]/60'
-                : 'bg-[#E2F4DF] border border-[#C6E4C1]'
-            }`}
-          >
-            <span className="text-xs font-semibold text-[var(--ink)]/85">Safe to Spend</span>
-            <span className="text-sm font-bold tabular-nums text-[var(--ink)]">
-              {CurrencyFormatter.formatPeso(uiState.safeToSpendCentavos)}
-            </span>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div
+              className={`rounded-2xl px-3.5 py-2.5 ${
+                isLanternNight
+                  ? 'bg-[#253729]/85 border border-[#38533E]/65'
+                  : 'bg-[#E9F6E5] border border-[#D4ECCE]/80'
+              }`}
+            >
+              <div className="text-[11px] font-medium text-[var(--muted-ink)]">Spent Today</div>
+              <div className="text-sm font-bold tabular-nums text-[var(--ink)] mt-0.5">
+                {CurrencyFormatter.formatPeso(uiState.spentTodayCentavos)}
+              </div>
+            </div>
+
+            <div
+              className={`rounded-2xl px-3.5 py-2.5 ${
+                isLanternNight
+                  ? 'bg-[#1D303C]/85 border border-[#2F4E62]/65'
+                  : 'bg-[#E7F4FA] border border-[#CEE7F2]/80'
+              }`}
+            >
+              <div className="text-[11px] font-medium text-[var(--muted-ink)]">This Month</div>
+              <div className="text-sm font-bold tabular-nums text-[var(--ink)] mt-0.5">
+                {CurrencyFormatter.formatPeso(uiState.thisMonthExpenseCentavos)}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Quick Action Row */}
-      <section className="grid grid-cols-3 gap-2.5">
+      <section className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 shadow-xs p-2.5 grid grid-cols-4 gap-2">
         <button
           type="button"
-          onClick={onAddExpenseClick}
-          className="h-12 rounded-full bg-[var(--error-container)] text-[var(--on-error-container)] border border-[var(--error)]/30 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+          onClick={onAddIncomeClick}
+          className={`rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+            isLanternNight
+              ? 'bg-[#223024]/55 hover:bg-[#293B2C]'
+              : 'bg-[#F7FBF5]/75 hover:bg-[#EAF6E6]'
+          }`}
         >
-          <ArrowUpRight size={17} />
-          <span>Spend</span>
+          <span className="w-10 h-10 rounded-full bg-[#3E6F49] dark:bg-[#609E6D] text-white flex items-center justify-center shadow-xs">
+            <Plus size={18} strokeWidth={2.4} />
+          </span>
+          <span className="text-xs font-bold text-[var(--ink)]">Add</span>
         </button>
 
         <button
           type="button"
-          onClick={onAddIncomeClick}
-          className="h-12 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] border border-[var(--primary)]/35 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+          onClick={onAddExpenseClick}
+          className={`rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+            isLanternNight
+              ? 'bg-[#362226]/55 hover:bg-[#43292E]'
+              : 'bg-[#FDF7F7]/75 hover:bg-[#FAE7E9]'
+          }`}
         >
-          <ArrowDownLeft size={17} />
-          <span>Add</span>
+          <span className="w-10 h-10 rounded-full bg-[#BA555E] dark:bg-[#D97882] text-white flex items-center justify-center shadow-xs">
+            <Minus size={18} strokeWidth={2.4} />
+          </span>
+          <span className="text-xs font-bold text-[var(--ink)]">Spend</span>
         </button>
 
         <button
           type="button"
           onClick={onTransferClick}
-          className="h-12 rounded-full bg-[var(--secondary-container)] text-[var(--on-secondary-container)] border border-[var(--secondary)]/30 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+          className={`rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+            isLanternNight
+              ? 'bg-[#1D2D38]/55 hover:bg-[#243846]'
+              : 'bg-[#F5FAFD]/75 hover:bg-[#E4F1FA]'
+          }`}
         >
-          <ArrowLeftRight size={17} />
-          <span>Move</span>
+          <span className="w-10 h-10 rounded-full bg-[#2C6B8E] dark:bg-[#649FC2] text-white flex items-center justify-center shadow-xs">
+            <ArrowLeftRight size={17} strokeWidth={2.2} />
+          </span>
+          <span className="text-xs font-bold text-[var(--ink)]">Transfer</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onNavigateToBills}
+          className={`rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+            isLanternNight
+              ? 'bg-[#352A18]/55 hover:bg-[#43351E]'
+              : 'bg-[#FEFBF3]/75 hover:bg-[#FCF1D6]'
+          }`}
+        >
+          <span className="w-10 h-10 rounded-full bg-[#C1811B] dark:bg-[#E0A340] text-white flex items-center justify-center shadow-xs">
+            <ReceiptText size={17} strokeWidth={2.2} />
+          </span>
+          <span className="text-xs font-bold text-[var(--ink)]">Bills</span>
         </button>
       </section>
 
@@ -296,90 +457,209 @@ export const HomeMeadowScreen: React.FC<{
         </section>
       )}
 
-      {/* Savings Goals Strip */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <SectionHeading
-            title="Savings Garden"
-            subtitle={
-              uiState.goals.length > 0
-                ? 'Tap a sprout jar to save or withdraw'
-                : 'Plant a savings goal to track progress'
-            }
-          />
+      {/* Savings Goals Card / Strip */}
+      {uiState.goals.length === 0 ? (
+        <section className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-3.5 py-3.5 flex items-center gap-3 shadow-xs">
+          <div className="w-14 h-14 rounded-2xl border border-[#DCE5D5] dark:border-[#374837] bg-gradient-to-b from-[#FAFDF7] to-[#EFF7E8] dark:from-[#232D22] dark:to-[#1D261D] flex items-center justify-center shrink-0">
+            <PlantPotIllustration plantType="SUNFLOWER" progress={1} size={48} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-bold text-[var(--ink)] leading-snug">
+              Plant a Savings Goal
+            </div>
+            <p className="text-[11px] text-[var(--muted-ink)] leading-snug mt-0.5">
+              Grow a sunflower, sakura tree, lotus, or more as you save.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onAddGoalClick}
-            className="h-9 px-3 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 hover:brightness-95"
+            className="h-9 px-3.5 rounded-[14px] bg-[#D7F0FB] dark:bg-[#213A4A] text-[#143345] dark:text-[#DDF1FA] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition whitespace-nowrap"
           >
-            <Plus size={14} />
-            Plant Goal
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor">
+              <path d="M12 4.5c1.5 2.1 2.1 4.1 1.6 6-.5 1.8-1.6 2.8-1.6 2.8s-1.1-1-1.6-2.8c-.5-1.9.1-3.9 1.6-6Zm-6.8 5.2c2.5-.1 4.4.8 5.4 2.4 1 1.5.9 3 .9 3s-1.5.3-3.1-.4c-1.7-.8-2.8-2.4-3.2-5Zm13.6 0c-.4 2.6-1.5 4.2-3.2 5-1.6.7-3.1.4-3.1.4s-.1-1.5.9-3c1-1.6 2.9-2.5 5.4-2.4ZM7.5 17.5c1.3 1.4 2.9 2 4.5 2s3.2-.6 4.5-2c-1.4-.3-2.9-.5-4.5-.5s-3.1.2-4.5.5Z" />
+            </svg>
+            <span>Plant</span>
           </button>
-        </div>
+        </section>
+      ) : (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <SectionHeading
+              title="Savings Garden"
+              subtitle="Monitor your growing savings goals"
+            />
+            <button
+              type="button"
+              onClick={onAddGoalClick}
+              className="h-9 px-3.5 rounded-[14px] bg-[#D7F0FB] dark:bg-[#213A4A] text-[#143345] dark:text-[#DDF1FA] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition"
+            >
+              <Sprout size={14} />
+              <span>Plant</span>
+            </button>
+          </div>
 
-        {uiState.goals.length > 0 && (
-          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+          <div
+            className={
+              uiState.goals.length === 1
+                ? 'space-y-3'
+                : 'flex gap-3 overflow-x-auto no-scrollbar pb-1'
+            }
+          >
             {uiState.goals.map((goal) => {
               const sw = toPastelSwatch(goal.pastelColorKey);
-              const pct =
+              const progress =
                 goal.targetAmountCentavos > 0
                   ? goal.currentSavedCentavos / goal.targetAmountCentavos
                   : 0;
+              const pct = Math.min(100, Math.round(progress * 100));
+              const remaining = Math.max(0, goal.targetAmountCentavos - goal.currentSavedCentavos);
+              const stageInfo = getPlantGrowthStage(progress);
+              const rawPlantLabel = PLANT_TYPE_LABELS[goal.plantType ?? 'SUNFLOWER'];
+              const plantShortLabel =
+                goal.plantType === 'MAPLE'
+                  ? 'Maple'
+                  : goal.plantType === 'PINE'
+                    ? 'Cedar'
+                    : goal.plantType === 'BONSAI'
+                      ? 'Bonsai'
+                      : rawPlantLabel.split(' ')[0];
+
               return (
-                <button
+                <div
                   key={goal.id}
-                  type="button"
                   onClick={() => onGoalClick(goal)}
-                  className="shrink-0 w-44 rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 p-3.5 text-left flex items-center gap-3 hover:border-[var(--primary)] transition cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onGoalClick(goal);
+                    }
+                  }}
+                  className={`${
+                    uiState.goals.length === 1 ? 'w-full' : 'shrink-0 w-[295px]'
+                  } relative overflow-hidden rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 p-3.5 hover:border-[var(--primary)] transition cursor-pointer shadow-xs`}
                 >
-                  <SproutProgressRing
-                    progress={pct}
-                    ringColor={sw.chartFill}
-                    trackColor="var(--surface-warm)"
-                    iconTint={sw.chartFill}
-                    size={46}
-                    strokeWidth={5}
+                  {/* Subtle pastel glow */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full opacity-25 dark:opacity-15"
+                    style={{
+                      background: `radial-gradient(circle, ${sw.gradientEnd}, transparent 72%)`,
+                    }}
                   />
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[var(--ink)] truncate">
-                      {goal.name}
+
+                  <div className="relative z-10 flex items-center gap-3.5">
+                    {/* Sunlit Terrarium Plant Window */}
+                    <div className="relative w-[76px] h-[84px] rounded-2xl border border-[var(--outline-variant)]/55 bg-gradient-to-b from-[#E9F5FA] via-[#F5FAEE] to-[#E4F0DF] dark:from-[#1B2B33] dark:via-[#222B23] dark:to-[#1C271E] flex flex-col items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -bottom-2.5 inset-x-0 h-6 rounded-t-[100%] bg-[#CFE4C6]/70 dark:bg-[#2B3D2D]/70"
+                      />
+                      <div className="relative z-10 -mt-1">
+                        <PlantPotIllustration
+                          plantType={goal.plantType ?? 'SUNFLOWER'}
+                          progress={progress}
+                          size={58}
+                        />
+                      </div>
+                      <span className="relative z-10 text-[9px] font-bold text-[var(--muted-ink)] -mt-1">
+                        {plantShortLabel}
+                      </span>
                     </div>
-                    <div className="text-[11px] font-bold text-[var(--primary)] tabular-nums mt-0.5">
-                      {CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)}
-                    </div>
-                    <div className="text-[10px] text-[var(--muted-ink)] tabular-nums">
-                      of {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
+
+                    {/* Goal Info & Progress */}
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-base font-medium text-[var(--ink)] truncate">
+                          {goal.name}
+                        </span>
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums"
+                          style={{
+                            backgroundColor: isLanternNight ? 'var(--primary-container)' : sw.pillBg,
+                            color: isLanternNight ? 'var(--on-primary-container)' : sw.pillInk,
+                          }}
+                        >
+                          {stageInfo.label} • {pct}%
+                        </span>
+                      </div>
+
+                      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                        <div>
+                          <span className="text-xs font-bold text-[var(--primary)]">
+                            {CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)}
+                          </span>{' '}
+                          <span className="text-[11px] text-[var(--muted-ink)]">
+                            / {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
+                          </span>
+                        </div>
+                        {goal.monthlyTargetCentavos > 0 && (
+                          <span className="text-[10px] font-semibold text-[var(--muted-ink)] shrink-0">
+                            {CurrencyFormatter.formatPesoCompact(goal.monthlyTargetCentavos)}/mo
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Growth Bar with Milestone Ticks */}
+                      <div className="relative w-full h-2 rounded-full bg-[var(--surface-warm)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-700 ease-out"
+                          style={{
+                            width: `${Math.max(pct > 0 ? 4 : 0, pct)}%`,
+                            background: `linear-gradient(90deg, ${sw.gradientEnd}, ${sw.chartFill})`,
+                          }}
+                        />
+                        {[10, 35, 65].map((tick) => (
+                          <span
+                            key={tick}
+                            aria-hidden="true"
+                            style={{ left: `${tick}%` }}
+                            className="absolute inset-y-0 w-px bg-[var(--surface-card)]/65"
+                          />
+                        ))}
+                      </div>
+
+                      <div className="text-[10px] text-[var(--muted-ink)] tabular-nums truncate">
+                        {remaining > 0
+                          ? `${CurrencyFormatter.formatPesoCompact(remaining)} more to full bloom`
+                          : 'In full bloom — goal reached!'}
+                      </div>
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* Recent Activity & Search/Filter */}
-      <section className="space-y-3">
+      <section className="space-y-3 pt-1">
         <div className="flex items-center justify-between gap-2">
           <SectionHeading
             title="Recent Activity"
             subtitle={
               hasActiveFilters
-                ? `${uiState.filteredTransactions.length} matching entries`
-                : 'Tap any entry to edit or remove'
+                ? `${uiState.filteredTransactions.length} matching entry(ies)`
+                : `${uiState.filteredTransactions.length} entry(ies)`
             }
           />
           <button
             type="button"
             onClick={() => setShowFilters((v) => !v)}
-            className={`h-9 px-3 rounded-full border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+            aria-label="Search and filter activity"
+            className={`relative w-10 h-10 rounded-full border flex items-center justify-center cursor-pointer transition shadow-xs ${
               showFilters || hasActiveFilters
                 ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--ink)]'
+                : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)] hover:border-[var(--primary)]'
             }`}
           >
-            <Filter size={13} />
-            <span>Filter</span>
+            <Search size={17} />
+            {hasActiveFilters && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--primary)]" />
+            )}
           </button>
         </div>
 
@@ -504,6 +784,8 @@ export const HomeMeadowScreen: React.FC<{
                       fromCard={cardMap.get(tx.cardId)}
                       toCard={tx.toCardId ? cardMap.get(tx.toCardId) : undefined}
                       goalName={tx.goalId ? goalMap.get(tx.goalId)?.name : undefined}
+                      goal={tx.goalId ? goalMap.get(tx.goalId) : undefined}
+                      recurringRule={tx.recurringRuleId ? ruleMap.get(tx.recurringRuleId) : undefined}
                       isLanternNight={isLanternNight}
                       onClick={() => onTransactionClick(tx)}
                     />

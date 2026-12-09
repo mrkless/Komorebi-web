@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   Calendar,
-  ChevronDown,
-  ChevronUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   Landmark,
   Plus,
   Smartphone,
@@ -18,7 +19,6 @@ import {
   CategoryType,
   GoalSplitAllocation,
   LedgerTransaction,
-  PASTEL_COLOR_KEYS,
   PastelColorKey,
   SavingsGoal,
   TransactionType,
@@ -28,25 +28,147 @@ import { CurrencyFormatter } from '../domain/currencyFormatter';
 import { PayCycleCalculator } from '../domain/payCycleCalculator';
 import { IconBadgeGlyph } from './IconResolver';
 import { ModalContainer } from './ModalContainer';
-import { GhibliSpiritMascot } from './GhibliMotion';
+import { GhibliSpiritMascot, PastelColorSlider } from './GhibliMotion';
 
 const DAY_MS = 86_400_000;
 
-function toDateInputValue(millis: number): string {
-  const d = new Date(millis);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+export const CozyCalendarPicker: React.FC<{
+  valueMillis: number;
+  onSelectDate: (nextMillis: number) => void;
+  onClose: () => void;
+}> = ({ valueMillis, onSelectDate, onClose }) => {
+  const selectedDate = new Date(valueMillis);
+  const [viewYear, setViewYear] = useState(selectedDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(selectedDate.getMonth());
 
-function mergeDateInputKeepingTime(dateStr: string, originalMillis: number): number {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  if (!y || !m || !d) return originalMillis;
-  const orig = new Date(originalMillis);
-  const merged = new Date(y, m - 1, d, orig.getHours(), orig.getMinutes(), 0, 0);
-  return merged.getTime();
-}
+  const firstDayDow = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const today = new Date();
+  const todayY = today.getFullYear();
+  const todayM = today.getMonth();
+  const todayD = today.getDate();
+
+  const selY = selectedDate.getFullYear();
+  const selM = selectedDate.getMonth();
+  const selD = selectedDate.getDate();
+
+  const goPrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const goNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const pickDay = (day: number) => {
+    const orig = new Date(valueMillis);
+    const next = new Date(
+      viewYear,
+      viewMonth,
+      day,
+      orig.getHours(),
+      orig.getMinutes(),
+      0,
+      0,
+    ).getTime();
+    onSelectDate(next);
+    onClose();
+  };
+
+  return (
+    <div className="mt-2.5 rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-3.5 shadow-md space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={goPrevMonth}
+          aria-label="Previous month"
+          className="w-8 h-8 rounded-full bg-[var(--surface-warm)]/75 flex items-center justify-center text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer transition"
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <div className="font-display text-sm font-semibold text-[var(--ink)]">{monthLabel}</div>
+        <button
+          type="button"
+          onClick={goNextMonth}
+          aria-label="Next month"
+          className="w-8 h-8 rounded-full bg-[var(--surface-warm)]/75 flex items-center justify-center text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer transition"
+        >
+          <ChevronRight size={16} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd) => (
+          <div key={wd} className="text-[10px] font-bold text-[var(--muted-ink)] py-1">
+            {wd}
+          </div>
+        ))}
+
+        {Array.from({ length: firstDayDow }).map((_, i) => (
+          <div key={`pad-${i}`} />
+        ))}
+
+        {Array.from({ length: daysInMonth }).map((_, idx) => {
+          const day = idx + 1;
+          const isSelected = viewYear === selY && viewMonth === selM && day === selD;
+          const isCurrentToday = viewYear === todayY && viewMonth === todayM && day === todayD;
+
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => pickDay(day)}
+              className={`h-8 rounded-xl text-xs font-bold tabular-nums cursor-pointer transition flex items-center justify-center ${
+                isSelected
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : isCurrentToday
+                    ? 'bg-[var(--primary-container)]/65 text-[var(--on-primary-container)] ring-1 ring-[var(--primary)]/50'
+                    : 'text-[var(--ink)] hover:bg-[var(--surface-warm)]'
+              }`}
+            >
+              {day}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between pt-1 border-t border-[var(--outline-variant)]/40">
+        <button
+          type="button"
+          onClick={() => {
+            onSelectDate(Date.now());
+            onClose();
+          }}
+          className="text-xs font-bold text-[var(--primary)] px-2 py-1 rounded-lg hover:bg-[var(--primary-container)]/40 cursor-pointer"
+        >
+          Jump to Today
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-xs font-semibold text-[var(--muted-ink)] px-2 py-1 rounded-lg hover:bg-[var(--surface-warm)] cursor-pointer"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const MiniWalletChip: React.FC<{
   card: BankCard;
@@ -54,24 +176,32 @@ const MiniWalletChip: React.FC<{
   onClick: () => void;
 }> = ({ card, selected, onClick }) => {
   const swatch = toPastelSwatch(card.pastelColorKey);
+  const CardIcon =
+    card.cardType === 'CASH' ? Wallet : card.cardType === 'EWALLET' ? Smartphone : Landmark;
+
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 flex items-center gap-2 rounded-2xl px-3 py-2 border transition cursor-pointer min-h-[44px] focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${
+      className={`shrink-0 min-w-[164px] max-w-[205px] rounded-2xl px-3 py-2.5 border text-left transition cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${
         selected
-          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-          : 'bg-[var(--surface-warm)]/65 border-[var(--outline-variant)]/70 text-[var(--ink)] hover:border-[var(--primary)]/50'
+          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)] shadow-xs'
+          : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)] hover:border-[var(--primary)]/50'
       }`}
     >
       <span
-        className="w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ backgroundColor: swatch.chartFill }}
-      />
-      <div className="text-left">
-        <div className="text-xs font-bold leading-tight whitespace-nowrap">{card.name}</div>
-        <div className="text-[10px] text-[var(--muted-ink)] tabular-nums leading-tight">
-          {CurrencyFormatter.formatPesoCompact(card.balanceCentavos)}
+        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+        style={{ backgroundColor: swatch.pillBg, color: swatch.pillInk }}
+      >
+        <CardIcon size={15} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-xs font-bold leading-tight truncate">{card.name}</span>
+          {selected && <Check size={12} className="shrink-0 text-[var(--primary)]" />}
+        </div>
+        <div className="text-[11px] font-semibold text-[var(--muted-ink)] tabular-nums leading-tight mt-0.5 truncate">
+          {CurrencyFormatter.formatPeso(card.balanceCentavos)}
         </div>
       </div>
     </button>
@@ -82,6 +212,7 @@ export const TransactionEntrySheet: React.FC<{
   open: boolean;
   initialMode: TransactionType;
   initialCardId: number | null;
+  lockToCard?: boolean;
   editingTransaction: LedgerTransaction | null;
   cards: BankCard[];
   categories: Category[];
@@ -118,10 +249,10 @@ export const TransactionEntrySheet: React.FC<{
   open,
   initialMode,
   initialCardId,
+  lockToCard = false,
   editingTransaction,
   cards,
   categories,
-  goals,
   onDismiss,
   onOpenNewCategory,
   onSaveDeposit,
@@ -138,12 +269,9 @@ export const TransactionEntrySheet: React.FC<{
   const [toCardId, setToCardId] = useState<number>(cards[1]?.id ?? cards[0]?.id ?? 0);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [note, setNote] = useState('');
-  const [isPaycheck, setIsPaycheck] = useState(false);
   const [timestampMillis, setTimestampMillis] = useState<number>(() => Date.now());
+  const [showCalendar, setShowCalendar] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [showGoalSplit, setShowGoalSplit] = useState(false);
-  const [deductSplits, setDeductSplits] = useState(true);
-  const [splitInputs, setSplitInputs] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (!open) return;
@@ -168,12 +296,9 @@ export const TransactionEntrySheet: React.FC<{
     );
     setSelectedCategoryId(editingTransaction?.categoryId ?? null);
     setNote(editingTransaction?.note ?? '');
-    setIsPaycheck(editingTransaction?.isPaycheck ?? false);
     setTimestampMillis(editingTransaction?.timestampMillis ?? Date.now());
+    setShowCalendar(false);
     setShowAllCategories(false);
-    setShowGoalSplit(false);
-    setDeductSplits(true);
-    setSplitInputs({});
   }, [open, editingTransaction, initialMode, initialCardId, cards]);
 
   const activeCategoryType: CategoryType = mode === 'INCOME' ? 'INCOME' : 'EXPENSE';
@@ -190,19 +315,20 @@ export const TransactionEntrySheet: React.FC<{
     ) {
       const preferred =
         mode === 'INCOME'
-          ? filteredCategories.find((c) => c.name.toLowerCase().includes('salary'))
+          ? filteredCategories.find((c) => c.name.toLowerCase().includes('allowance'))
           : null;
       setSelectedCategoryId((preferred ?? filteredCategories[0])?.id ?? null);
     }
   }, [open, mode, filteredCategories, selectedCategoryId]);
 
   const parsedAmount = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
-  const activeGoals = useMemo(() => goals.filter((g) => !g.isCompleted), [goals]);
 
   const todayStart = PayCycleCalculator.startOfDay(Date.now());
   const selectedDayStart = PayCycleCalculator.startOfDay(timestampMillis);
   const isToday = selectedDayStart === todayStart;
   const isYesterday = selectedDayStart === PayCycleCalculator.startOfDay(todayStart - DAY_MS);
+
+  const selectedCard = cards.find((c) => c.id === selectedCardId);
 
   const canSubmit =
     parsedAmount > 0 &&
@@ -222,28 +348,22 @@ export const TransactionEntrySheet: React.FC<{
         categoryId: mode === 'TRANSFER' ? null : selectedCategoryId,
         note: note.trim(),
         timestampMillis,
-        isPaycheck: mode === 'INCOME' && isPaycheck,
+        isPaycheck: false,
       });
       onDismiss();
       return;
     }
 
     if (mode === 'INCOME') {
-      const splits: GoalSplitAllocation[] = Object.entries(splitInputs)
-        .map(([gId, raw]) => ({
-          goalId: Number(gId),
-          amountCentavos: CurrencyFormatter.parsePesoToCentavos(raw) ?? 0,
-        }))
-        .filter((s) => s.amountCentavos > 0);
       onSaveDeposit({
         cardId: selectedCardId,
         amountCentavos: parsedAmount,
         categoryId: selectedCategoryId,
         note: note.trim(),
-        isPaycheck,
+        isPaycheck: false,
         timestampMillis,
-        goalSplits: splits,
-        deductSplitsFromCard: deductSplits,
+        goalSplits: [],
+        deductSplitsFromCard: false,
       });
     } else if (mode === 'EXPENSE') {
       onSaveExpense({
@@ -267,420 +387,343 @@ export const TransactionEntrySheet: React.FC<{
 
   const isLanternNight =
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-  const bannerTitle = isLanternNight ? 'Lantern Ledger' : 'Meadow Ledger';
+  const isDirectWalletAction = lockToCard && !isEditing && selectedCard !== undefined;
+  const bannerTitle = isDirectWalletAction
+    ? mode === 'INCOME'
+      ? `Add to ${selectedCard.name}`
+      : `Move from ${selectedCard.name}`
+    : isEditing
+      ? 'Edit Entry'
+      : mode === 'INCOME'
+        ? 'Add to Wallet'
+        : mode === 'EXPENSE'
+          ? 'Log Expense'
+          : 'Move Money';
   const bannerSubtitle = isEditing
     ? 'Update this ledger entry'
     : mode === 'INCOME'
-      ? 'Add income or salary to your wallet'
+      ? 'Tuck allowance, cash-in, or income gently'
       : mode === 'EXPENSE'
         ? 'Record an expense from your wallet'
         : 'Move money between wallets';
 
   return (
     <ModalContainer open={open} onClose={onDismiss} title={isEditing ? 'Edit Entry' : ''}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         {/* Cozy Ledger Banner */}
         <div
-          className={`rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 ${
+          className={`relative rounded-[22px] border px-4 py-3 flex items-center gap-3.5 overflow-hidden shadow-xs ${
             isLanternNight
-              ? 'bg-[#0F1B29]/90 border-[#3A4A5E]/60'
-              : 'bg-gradient-to-r from-[#F2F8EE] to-[#EBF6F7] border-[#CFE2CE]'
+              ? mode === 'EXPENSE'
+                ? 'bg-gradient-to-r from-[#231919] via-[#1B1817] to-[#171A1E] border-[#5B3E3E]/75'
+                : mode === 'TRANSFER'
+                  ? 'bg-gradient-to-r from-[#131C26] via-[#161D22] to-[#1A1B16] border-[#364D63]/75'
+                  : 'bg-gradient-to-r from-[#1C1A10] via-[#152018] to-[#121B1A] border-[#4A3C22]/85'
+              : mode === 'EXPENSE'
+                ? 'bg-gradient-to-r from-[#FDF1F0] via-[#FEF7F5] to-[#FAF3EB] border-[#F0D2CE]'
+                : mode === 'TRANSFER'
+                  ? 'bg-gradient-to-r from-[#EEF6FB] via-[#F3FAFC] to-[#EEF5F3] border-[#CBE1EE]'
+                  : 'bg-gradient-to-r from-[#EDF7EA] via-[#F4FBF1] to-[#E7F4F2] border-[#CFE4C9]'
           }`}
         >
-          <GhibliSpiritMascot isLanternNight={isLanternNight} mood="HAPPY" size={34} />
-          <div className="min-w-0">
-            <div className="font-display text-sm font-semibold text-[var(--ink)]">
+          {isLanternNight ? (
+            <div className="pointer-events-none absolute inset-0">
+              <span className="absolute top-2.5 left-14 w-1.5 h-1.5 rounded-full bg-[#FFE28A]/85 blur-[0.5px]" />
+              <span className="absolute bottom-2.5 right-14 w-1.5 h-1.5 rounded-full bg-[#FFD266]/75 blur-[0.5px]" />
+              <span className="absolute top-4 right-9 w-1 h-1 rounded-full bg-[#FFF3C4]/65" />
+            </div>
+          ) : (
+            <div className="pointer-events-none absolute inset-0">
+              <span className="absolute top-2.5 left-16 w-2 h-1 rounded-full bg-[#8CC589]/55 rotate-12" />
+              <span className="absolute bottom-3 right-16 w-2 h-1 rounded-full bg-[#A7D397]/50 -rotate-12" />
+              <span className="absolute top-3.5 right-10 w-1.5 h-1 rounded-full bg-[#F4B6A8]/55 rotate-45" />
+            </div>
+          )}
+          <GhibliSpiritMascot
+            isLanternNight={isLanternNight}
+            mood={isLanternNight ? 'COZY_NIGHT' : 'HAPPY'}
+            size={42}
+          />
+          <div className="relative min-w-0">
+            <div className="font-display text-base font-medium text-[var(--ink)] leading-tight">
               {bannerTitle}
             </div>
-            <div className="text-[11px] text-[var(--muted-ink)] truncate">{bannerSubtitle}</div>
+            <div className="text-xs text-[var(--muted-ink)] mt-0.5 truncate">{bannerSubtitle}</div>
           </div>
         </div>
 
-        {/* 3-mode switcher */}
-        {!isEditing && (
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                ['EXPENSE', '− Spend'],
-                ['INCOME', '+ Add'],
-                ['TRANSFER', '⇄ Move'],
-              ] as [TransactionType, string][]
-            ).map(([t, label]) => {
-              const selected = mode === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setMode(t)}
-                  className={`h-11 rounded-2xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    selected
-                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                      : 'bg-[var(--surface-warm)] text-[var(--muted-ink)] hover:text-[var(--ink)] border border-[var(--outline-variant)]/50'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Amount + Quick chips */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Amount (₱)
-          </label>
-          <div className="relative">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xl text-[var(--muted-ink)]">
-              ₱
-            </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
-              placeholder="0.00"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              className="w-full h-13 pl-9 pr-4 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-xl font-bold tabular-nums text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2 mt-2">
-            {[100, 500, 1000, 5000].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => {
-                  const current = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
-                  setAmountInput(
-                    CurrencyFormatter.formatCentavosToInput(current + preset * 100),
-                  );
-                }}
-                className="px-3 py-1.5 rounded-xl bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--primary-container)] transition cursor-pointer tabular-nums"
-              >
-                +₱{preset.toLocaleString()}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Date strip */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">Date</label>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTimestampMillis(Date.now())}
-              className={`h-10 px-3.5 rounded-xl text-xs font-bold border cursor-pointer transition ${
-                isToday
-                  ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                  : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)] text-[var(--muted-ink)]'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimestampMillis(Date.now() - DAY_MS)}
-              className={`h-10 px-3.5 rounded-xl text-xs font-bold border cursor-pointer transition ${
-                isYesterday
-                  ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                  : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)] text-[var(--muted-ink)]'
-              }`}
-            >
-              Yesterday
-            </button>
-            <label className="relative h-10 px-3 rounded-xl bg-[var(--surface-warm)]/60 border border-[var(--outline-variant)] flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer hover:border-[var(--primary)]">
-              <Calendar size={14} className="text-[var(--primary)]" />
-              <span>{PayCycleCalculator.formatShortDate(timestampMillis)}</span>
-              <input
-                type="date"
-                value={toDateInputValue(timestampMillis)}
-                max={toDateInputValue(Date.now() + 365 * DAY_MS)}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    setTimestampMillis((prev) => mergeDateInputKeepingTime(e.target.value, prev));
-                  }
-                }}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-                aria-label="Pick transaction date"
-              />
-            </label>
-          </div>
-        </div>
-
-        {/* Source wallet */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            {mode === 'TRANSFER' ? 'From Wallet' : 'Wallet'}
-          </label>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-            {cards.map((c) => (
-              <MiniWalletChip
-                key={c.id}
-                card={c}
-                selected={c.id === selectedCardId}
-                onClick={() => setSelectedCardId(c.id)}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Destination wallet for Transfer */}
-        {mode === 'TRANSFER' && (
+        {/* Unified Cozy Ledger Card */}
+        <div className="rounded-[24px] bg-[var(--surface-warm)]/40 border border-[var(--outline-variant)]/55 p-4 space-y-3.5">
+          {/* Amount & Quick Chips */}
           <div>
             <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-              To Wallet
+              Amount (₱)
             </label>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-              {cards
-                .filter((c) => c.id !== selectedCardId)
-                .map((c) => (
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-bold text-[var(--primary)]">
+                ₱
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                className="w-full h-12 pl-9 pr-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xl font-bold tabular-nums text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-2 py-0.5">
+              {[100, 250, 500, 1000, 5000].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    const current = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+                    setAmountInput(
+                      CurrencyFormatter.formatCentavosToInput(current + preset * 100),
+                    );
+                  }}
+                  className="shrink-0 px-3 py-1.5 rounded-full bg-[var(--surface-card)] border border-[var(--outline-variant)]/80 text-xs font-bold text-[var(--ink)] hover:bg-[var(--primary-container)] hover:border-[var(--primary)]/50 transition cursor-pointer tabular-nums whitespace-nowrap"
+                >
+                  +₱{preset.toLocaleString()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Date strip */}
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTimestampMillis(Date.now());
+                  setShowCalendar(false);
+                }}
+                className={`h-9 px-3.5 rounded-full text-xs font-bold border cursor-pointer transition ${
+                  isToday
+                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)]'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimestampMillis(Date.now() - DAY_MS);
+                  setShowCalendar(false);
+                }}
+                className={`h-9 px-3.5 rounded-full text-xs font-bold border cursor-pointer transition ${
+                  isYesterday
+                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)]'
+                }`}
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCalendar((v) => !v)}
+                aria-expanded={showCalendar}
+                aria-label="Pick transaction date"
+                className={`h-9 px-3 rounded-full border flex items-center gap-1.5 text-xs font-bold cursor-pointer transition ${
+                  showCalendar || (!isToday && !isYesterday)
+                    ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                    : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--ink)] hover:border-[var(--primary)]'
+                }`}
+              >
+                <Calendar size={13} className="text-[var(--primary)]" />
+                <span>{PayCycleCalculator.formatFullDate(timestampMillis)}</span>
+              </button>
+            </div>
+
+            {showCalendar && (
+              <CozyCalendarPicker
+                valueMillis={timestampMillis}
+                onSelectDate={setTimestampMillis}
+                onClose={() => setShowCalendar(false)}
+              />
+            )}
+          </div>
+
+          {/* Source wallet */}
+          {!isDirectWalletAction && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[var(--muted-ink)]">
+                  {mode === 'INCOME'
+                    ? 'Deposit Into'
+                    : mode === 'EXPENSE'
+                      ? 'Pay From'
+                      : 'From Wallet'}
+                </label>
+                {cards.length > 2 && (
+                  <span className="text-[10px] font-medium text-[var(--muted-ink)]">
+                    Swipe for {cards.length} wallets
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                {cards.map((c) => (
                   <MiniWalletChip
                     key={c.id}
                     card={c}
-                    selected={c.id === toCardId}
-                    onClick={() => setToCardId(c.id)}
+                    selected={c.id === selectedCardId}
+                    onClick={() => setSelectedCardId(c.id)}
                   />
                 ))}
+              </div>
             </div>
-            {cards.length < 2 && (
-              <p className="text-xs text-[var(--error)] mt-1">
-                Add at least two cards or cash wallets to transfer between them.
-              </p>
-            )}
-          </div>
-        )}
+          )}
 
-        {/* Category selector */}
-        {mode !== 'TRANSFER' && (
+          {/* Destination wallet for Transfer */}
+          {mode === 'TRANSFER' && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[var(--muted-ink)]">
+                To Wallet
+              </label>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                {cards
+                  .filter((c) => c.id !== selectedCardId)
+                  .map((c) => (
+                    <MiniWalletChip
+                      key={c.id}
+                      card={c}
+                      selected={c.id === toCardId}
+                      onClick={() => setToCardId(c.id)}
+                    />
+                  ))}
+              </div>
+              {cards.length < 2 && (
+                <p className="text-xs text-[var(--error)] mt-1">
+                  Add at least two cards or cash wallets to transfer between them.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Category selector */}
+          {mode !== 'TRANSFER' && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--muted-ink)]">Category</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCategories((v) => !v)}
+                    className="text-xs font-bold text-[var(--primary)] cursor-pointer hover:underline"
+                  >
+                    {showAllCategories ? 'Strip View' : `All (${filteredCategories.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenNewCategory(activeCategoryType, (newId) => {
+                        if (newId) setSelectedCategoryId(newId);
+                      })
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] cursor-pointer hover:underline"
+                  >
+                    <Plus size={14} />
+                    New
+                  </button>
+                </div>
+              </div>
+
+              {showAllCategories ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {filteredCategories.map((cat) => {
+                    const swatch = toPastelSwatch(cat.pastelColorKey);
+                    const selected = cat.id === selectedCategoryId;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedCategoryId(cat.id)}
+                        className={`flex items-center gap-2 rounded-2xl px-2.5 py-2 border text-left cursor-pointer transition min-h-[42px] ${
+                          selected
+                            ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                            : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/70 text-[var(--ink)]'
+                        }`}
+                      >
+                        <span
+                          className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: swatch.pillBg, color: swatch.pillInk }}
+                        >
+                          <IconBadgeGlyph iconKey={cat.iconKey} size={14} />
+                        </span>
+                        <span className="text-xs font-semibold truncate">{cat.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {filteredCategories.map((cat) => {
+                    const swatch = toPastelSwatch(cat.pastelColorKey);
+                    const selected = cat.id === selectedCategoryId;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedCategoryId(cat.id)}
+                        className={`shrink-0 flex items-center gap-1.5 rounded-full px-3 py-1.5 border cursor-pointer transition min-h-[38px] whitespace-nowrap ${
+                          selected
+                            ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                            : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/70 text-[var(--ink)]'
+                        }`}
+                      >
+                        <span
+                          className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: swatch.pillBg, color: swatch.pillInk }}
+                        >
+                          <IconBadgeGlyph iconKey={cat.iconKey} size={13} />
+                        </span>
+                        <span className="text-xs font-semibold">{cat.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Note */}
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-xs font-bold text-[var(--muted-ink)]">Category</span>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAllCategories((v) => !v)}
-                  className="text-xs font-bold text-[var(--primary)] cursor-pointer hover:underline"
-                >
-                  {showAllCategories ? 'Strip View' : `All (${filteredCategories.length})`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenNewCategory(activeCategoryType, (newId) => {
-                      if (newId) setSelectedCategoryId(newId);
-                    })
-                  }
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] cursor-pointer hover:underline"
-                >
-                  <Plus size={14} />
-                  New
-                </button>
-              </div>
-            </div>
-
-            {showAllCategories ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {filteredCategories.map((cat) => {
-                  const swatch = toPastelSwatch(cat.pastelColorKey);
-                  const selected = cat.id === selectedCategoryId;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategoryId(cat.id)}
-                      className={`flex items-center gap-2 rounded-2xl px-2.5 py-2 border text-left cursor-pointer transition min-h-[44px] ${
-                        selected
-                          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                          : 'bg-[var(--surface-warm)]/50 border-[var(--outline-variant)]/70 text-[var(--ink)]'
-                      }`}
-                    >
-                      <span
-                        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: swatch.pillBg, color: swatch.pillInk }}
-                      >
-                        <IconBadgeGlyph iconKey={cat.iconKey} size={14} />
-                      </span>
-                      <span className="text-xs font-semibold truncate">{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                {filteredCategories.map((cat) => {
-                  const swatch = toPastelSwatch(cat.pastelColorKey);
-                  const selected = cat.id === selectedCategoryId;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategoryId(cat.id)}
-                      className={`shrink-0 flex items-center gap-1.5 rounded-full px-3 py-2 border cursor-pointer transition min-h-[42px] whitespace-nowrap ${
-                        selected
-                          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
-                          : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)]/70 text-[var(--ink)]'
-                      }`}
-                    >
-                      <span
-                        className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: swatch.pillBg, color: swatch.pillInk }}
-                      >
-                        <IconBadgeGlyph iconKey={cat.iconKey} size={13} />
-                      </span>
-                      <span className="text-xs font-semibold">{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <input
+              type="text"
+              placeholder={
+                mode === 'INCOME'
+                  ? 'Note (Optional, e.g., Allowance, Gift, Cash-In)'
+                  : mode === 'EXPENSE'
+                    ? 'Note (Optional, e.g., Iced coffee, Grab ride)'
+                    : 'Note (Optional, e.g., Transfer to savings)'
+              }
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)] text-sm text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+            />
           </div>
-        )}
-
-        {/* Paycheck & Split to Savings Goals */}
-        {mode === 'INCOME' && (
-          <div className="space-y-2.5">
-            <label className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-warm)]/65 px-3.5 py-2.5 cursor-pointer">
-              <span className="text-xs font-bold text-[var(--ink)]">Salary Pay</span>
-              <input
-                type="checkbox"
-                checked={isPaycheck}
-                onChange={(e) => setIsPaycheck(e.target.checked)}
-                className="w-5 h-5 accent-[var(--primary)] cursor-pointer"
-              />
-            </label>
-
-            {!isEditing && activeGoals.length > 0 && (
-              <div className="rounded-[20px] bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/60 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowGoalSplit((v) => !v)}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left cursor-pointer"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-[var(--ink)]">
-                      Split to Savings Goals (Optional)
-                    </div>
-                    <div className="text-[11px] text-[var(--muted-ink)]">
-                      Auto-allocate part of this deposit toward your goals
-                    </div>
-                  </div>
-                  {showGoalSplit ? (
-                    <ChevronUp size={18} className="text-[var(--muted-ink)] shrink-0" />
-                  ) : (
-                    <ChevronDown size={18} className="text-[var(--muted-ink)] shrink-0" />
-                  )}
-                </button>
-
-                {showGoalSplit && (
-                  <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-[var(--outline-variant)]/40">
-                    {activeGoals.map((goal) => (
-                      <div key={goal.id} className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[var(--ink)] truncate">
-                              {goal.name}
-                            </div>
-                            <div className="text-[10px] text-[var(--muted-ink)] tabular-nums">
-                              {CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)} /{' '}
-                              {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
-                            </div>
-                          </div>
-                          <div className="relative w-28 shrink-0">
-                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-ink)]">
-                              ₱
-                            </span>
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              placeholder="0"
-                              value={splitInputs[goal.id] ?? ''}
-                              onChange={(e) =>
-                                setSplitInputs((prev) => ({
-                                  ...prev,
-                                  [goal.id]: e.target.value,
-                                }))
-                              }
-                              className="w-full h-9 pl-6 pr-2 rounded-xl bg-[var(--bg)] border border-[var(--outline-variant)] text-xs font-bold tabular-nums text-[var(--ink)]"
-                            />
-                          </div>
-                        </div>
-                        {parsedAmount > 0 && (
-                          <div className="flex gap-1.5">
-                            {[10, 20].map((pct) => {
-                              const share = Math.round((parsedAmount * pct) / 100);
-                              return (
-                                <button
-                                  key={pct}
-                                  type="button"
-                                  onClick={() =>
-                                    setSplitInputs((prev) => ({
-                                      ...prev,
-                                      [goal.id]: CurrencyFormatter.formatCentavosToInput(share),
-                                    }))
-                                  }
-                                  className="px-2 py-1 rounded-lg bg-[var(--primary-container)]/70 text-[10px] font-bold text-[var(--on-primary-container)] cursor-pointer tabular-nums"
-                                >
-                                  {pct}% ({CurrencyFormatter.formatPesoCompact(share)})
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-
-                    <label className="flex items-center gap-2 pt-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={deductSplits}
-                        onChange={(e) => setDeductSplits(e.target.checked)}
-                        className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
-                      />
-                      <span className="text-[11px] font-semibold text-[var(--ink)]">
-                        Set aside goal splits from spendable card balance
-                      </span>
-                    </label>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Note */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Note (Optional)
-          </label>
-          <input
-            type="text"
-            placeholder={
-              mode === 'INCOME'
-                ? 'e.g., 15th cutoff salary'
-                : mode === 'EXPENSE'
-                  ? 'e.g., Iced coffee, Grab ride'
-                  : 'e.g., Transfer to savings'
-            }
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-sm text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
-          />
         </div>
 
         <button
           type="submit"
           disabled={!canSubmit}
-          className="w-full h-12 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm hover:brightness-95 active:scale-[0.99] transition disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+          className="w-full h-12 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-sm hover:brightness-95 active:scale-[0.99] transition disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
         >
-          {isEditing
-            ? 'Save Changes'
-            : mode === 'INCOME'
-              ? 'Add Money'
-              : mode === 'EXPENSE'
-                ? 'Save Expense'
-                : 'Move Money'}
+          <Check size={16} />
+          <span>
+            {isEditing
+              ? 'Save Changes'
+              : mode === 'INCOME'
+                ? 'Add Money'
+                : mode === 'EXPENSE'
+                  ? 'Save Expense'
+                  : 'Move Money'}
+          </span>
         </button>
 
         {isEditing && editingTransaction && (
@@ -953,35 +996,12 @@ export const BankCardEditorSheet: React.FC<{
           </div>
         )}
 
-        {/* Pastel Color Swatches */}
-        <div>
-          <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
-            Pastel Card Tint
-          </label>
-          <div className="flex flex-wrap gap-2.5">
-            {PASTEL_COLOR_KEYS.map((key) => {
-              const sw = toPastelSwatch(key);
-              const selected = colorKey === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  title={sw.label}
-                  aria-label={sw.label}
-                  onClick={() => setColorKey(key)}
-                  style={{
-                    background: `linear-gradient(135deg, ${sw.gradientStart}, ${sw.gradientEnd})`,
-                  }}
-                  className={`w-9 h-9 rounded-full cursor-pointer transition ${
-                    selected
-                      ? 'ring-2 ring-offset-2 ring-[var(--primary)] scale-110'
-                      : 'opacity-85 hover:opacity-100'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </div>
+        {/* Pastel Color Slider */}
+        <PastelColorSlider
+          label="Pastel Card Tint"
+          value={colorKey}
+          onChange={setColorKey}
+        />
 
         <button
           type="submit"
