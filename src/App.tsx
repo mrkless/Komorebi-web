@@ -162,7 +162,7 @@ export default function App() {
         background:
           'linear-gradient(165deg, var(--backdrop-from), var(--backdrop-via) 42%, var(--backdrop-to))',
       }}
-      className="relative min-h-screen w-full text-[var(--ink)] flex flex-col md:flex-row"
+      className="relative min-h-dvh w-full text-[var(--ink)] flex flex-col md:flex-row"
     >
       <LanternLampGlowBackdrop isLanternNight={isLanternNight} />
       <MeadowFloatingMotes

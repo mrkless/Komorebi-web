@@ -87,7 +87,7 @@ export const WelcomeScreen: React.FC<{
         background:
           'linear-gradient(160deg, var(--backdrop-from), var(--backdrop-via), var(--backdrop-to))',
       }}
-      className="relative min-h-screen w-full flex flex-col items-center justify-center gap-3.5 px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:py-8 overflow-hidden"
+      className="relative min-h-dvh w-full flex flex-col items-center justify-center gap-3.5 px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:py-8 overflow-hidden"
     >
       <MeadowFloatingMotes isLanternNight={isLanternNight} />
 

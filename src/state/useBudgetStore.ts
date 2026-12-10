@@ -150,17 +150,17 @@ export function useBudgetStore() {
   // Sync `.dark` class on <html> and <meta name="theme-color"> for Lantern Night / iOS Safari
   useEffect(() => {
     const root = document.documentElement;
+    const bgHex = data.payCycleConfig.darkModeEnabled ? '#111319' : '#FBF7EE';
     if (data.payCycleConfig.darkModeEnabled) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+    root.style.backgroundColor = bgHex;
+    document.body.style.backgroundColor = bgHex;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute(
-        'content',
-        data.payCycleConfig.darkModeEnabled ? '#111319' : '#FBF7EE',
-      );
+      metaTheme.setAttribute('content', bgHex);
     }
   }, [data.payCycleConfig.darkModeEnabled]);
 
