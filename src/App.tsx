@@ -401,7 +401,7 @@ export default function App() {
       {/* Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--outline-variant)]/75 bg-[var(--surface-card)]/96 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-8px_rgba(30,40,30,0.08)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--outline-variant)]/75 bg-[var(--surface-card)] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-8px_rgba(30,40,30,0.08)]"
       >
         <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1.5 items-end pb-1.5">
           {MOBILE_NAV_ITEMS.map(({ key, label, Icon }) => {
