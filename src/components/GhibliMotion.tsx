@@ -73,33 +73,36 @@ function renderLeafSvg(
   const fill =
     season === 'SPRING'
       ? kind === 0
-        ? 'rgba(244,174,193,0.82)'
+        ? 'rgba(232,126,158,0.92)'
         : kind === 1
-          ? 'rgba(251,206,218,0.84)'
+          ? 'rgba(244,164,188,0.92)'
           : kind === 2
-            ? 'rgba(232,147,172,0.75)'
-            : 'rgba(147,199,145,0.62)'
+            ? 'rgba(218,108,142,0.88)'
+            : 'rgba(116,176,114,0.86)'
       : season === 'AUTUMN'
         ? kind === 0
-          ? 'rgba(217,114,56,0.78)'
+          ? 'rgba(207,96,42,0.92)'
           : kind === 1
-            ? 'rgba(230,162,72,0.78)'
+            ? 'rgba(222,144,48,0.92)'
             : kind === 2
-              ? 'rgba(194,76,66,0.74)'
-              : 'rgba(181,132,64,0.72)'
+              ? 'rgba(182,58,50,0.9)'
+              : 'rgba(168,112,44,0.88)'
         : kind === 0
-          ? 'rgba(79,147,94,0.72)'
+          ? 'rgba(58,132,74,0.92)'
           : kind === 1
-            ? 'rgba(130,188,125,0.72)'
+            ? 'rgba(98,168,94,0.9)'
             : kind === 2
-              ? 'rgba(218,176,82,0.68)'
-              : 'rgba(229,154,165,0.64)';
+              ? 'rgba(204,152,48,0.9)'
+              : 'rgba(216,120,136,0.88)';
 
   return (
     <svg
       key={key}
       viewBox="0 0 24 14"
-      style={style}
+      style={{
+        filter: 'drop-shadow(0 1px 2px rgba(24, 38, 26, 0.18))',
+        ...style,
+      }}
       className="absolute will-change-transform"
     >
       <path d="M2,7 Q12,1 22,7 Q12,13 2,7 Z" fill={fill} />
@@ -166,8 +169,8 @@ export const MeadowFloatingMotes: React.FC<{
                 {
                   left: `${l.x}%`,
                   top: 0,
-                  width: `${15 * l.scale}px`,
-                  height: `${9.5 * l.scale}px`,
+                  width: `${18 * l.scale}px`,
+                  height: `${11.5 * l.scale}px`,
                   '--drift-x': `${l.drift}px`,
                   animation: `leaf-fall-sway ${l.dur}s linear ${l.delay}s infinite`,
                 } as React.CSSProperties,

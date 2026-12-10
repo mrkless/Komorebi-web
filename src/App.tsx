@@ -169,7 +169,7 @@ export default function App() {
         isLanternNight={isLanternNight}
         variant="fullscreen"
         season={activeSeason}
-        className={`fixed inset-0 z-40 pointer-events-none ${isLanternNight ? 'opacity-85' : 'opacity-75'}`}
+        className={`fixed inset-0 z-40 pointer-events-none ${isLanternNight ? 'opacity-85' : 'opacity-95'}`}
       />
 
       {/* Desktop Left Sanctuary Sidebar */}
