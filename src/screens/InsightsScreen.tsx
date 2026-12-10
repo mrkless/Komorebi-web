@@ -319,11 +319,13 @@ export const InsightsScreen: React.FC<{
         </div>
 
         {/* Quick Preset Chips */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {[
-            { label: '₱3k', centavos: 300_000 },
+            { label: '₱1k', centavos: 100_000 },
+            { label: '₱2,500', centavos: 250_000 },
             { label: '₱5k', centavos: 500_000 },
             { label: '₱10k', centavos: 1_000_000 },
+            { label: '₱15k', centavos: 1_500_000 },
             { label: '₱20k', centavos: 2_000_000 },
           ].map((preset) => {
             const active = budgetCentavos === preset.centavos;
@@ -332,7 +334,7 @@ export const InsightsScreen: React.FC<{
                 key={preset.label}
                 type="button"
                 onClick={() => onSetMonthlyBudget(preset.centavos)}
-                className={`h-8 px-3.5 rounded-full text-xs font-bold border cursor-pointer transition tabular-nums ${
+                className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-bold border cursor-pointer transition tabular-nums whitespace-nowrap ${
                   active
                     ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
                     : 'bg-[var(--surface-warm)]/60 border-[var(--outline-variant)] text-[var(--ink)] hover:border-[var(--primary)]/50'

@@ -1967,14 +1967,21 @@ export const MonthlyBudgetGuideDialog: React.FC<{
             className="w-full h-12 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-lg font-bold tabular-nums text-[var(--ink)]"
           />
           <div className="flex flex-wrap gap-2 mt-2">
-            {[15000, 25000, 40000].map((p) => (
+            {[
+              { value: 1000, label: '₱1k' },
+              { value: 2500, label: '₱2,500' },
+              { value: 5000, label: '₱5k' },
+              { value: 10000, label: '₱10k' },
+              { value: 15000, label: '₱15k' },
+              { value: 20000, label: '₱20k' },
+            ].map((p) => (
               <button
-                key={p}
+                key={p.value}
                 type="button"
-                onClick={() => setInput(String(p))}
-                className="px-3 py-1.5 rounded-xl bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] cursor-pointer tabular-nums"
+                onClick={() => setInput(String(p.value))}
+                className="px-3 py-1.5 rounded-full bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] cursor-pointer tabular-nums hover:bg-[var(--primary-container)] transition"
               >
-                ₱{(p / 1000).toFixed(0)}k
+                {p.label}
               </button>
             ))}
           </div>

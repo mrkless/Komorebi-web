@@ -7,8 +7,10 @@ import {
   toPastelSwatch,
 } from '../types/models';
 import { CurrencyFormatter } from '../domain/currencyFormatter';
+import { PayCycleCalculator } from '../domain/payCycleCalculator';
 import {
   AnimatedPesoText,
+  GhibliSpiritMascot,
   PlantPotIllustration,
   getPlantGrowthStage,
 } from '../components/GhibliMotion';
@@ -36,6 +38,7 @@ export const SanctuaryScreen: React.FC<{
   const [harvestTarget, setHarvestTarget] = useState<SavingsGoal | null>(null);
   const [harvestCardId, setHarvestCardId] = useState<number>(cards[0]?.id ?? 0);
   const [harvestNote, setHarvestNote] = useState('');
+  const [bloomSummaryGoal, setBloomSummaryGoal] = useState<SavingsGoal | null>(null);
 
   const stats = useMemo(() => {
     const totalSaved = goals.reduce((acc, g) => acc + g.currentSavedCentavos, 0);
@@ -413,13 +416,13 @@ export const SanctuaryScreen: React.FC<{
                   return (
                     <div
                       key={goal.id}
-                      onClick={() => onEditGoalClick(goal)}
+                      onClick={() => setBloomSummaryGoal(goal)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          onEditGoalClick(goal);
+                          setBloomSummaryGoal(goal);
                         }
                       }}
                       className="rounded-[24px] bg-[var(--surface-card)] border border-[#E7CFA0]/80 dark:border-[#5C4B2A]/80 p-3.5 space-y-2.5 cursor-pointer hover:border-[var(--primary)] transition shadow-xs"
@@ -455,7 +458,7 @@ export const SanctuaryScreen: React.FC<{
                       </div>
 
                       <div className="pt-2 border-t border-[var(--outline-variant)]/35 flex items-center justify-between gap-2">
-                        <span className="text-[10px] text-[var(--muted-ink)]">Tap card to edit</span>
+                        <span className="text-[10px] text-[var(--muted-ink)]">Tap to view bloom</span>
                         {canHarvest && cards.length > 0 && (
                           <button
                             type="button"
@@ -597,6 +600,129 @@ export const SanctuaryScreen: React.FC<{
           </form>
         </ModalContainer>
       )}
+
+      {/* Read-Only Full Bloom Trophy Showcase */}
+      {bloomSummaryGoal && (() => {
+        const sw = toPastelSwatch(bloomSummaryGoal.pastelColorKey);
+        const plantLabel = PLANT_TYPE_LABELS[bloomSummaryGoal.plantType ?? 'SUNFLOWER'];
+        const isAlreadyHarvested =
+          Boolean(bloomSummaryGoal.isHarvested) && bloomSummaryGoal.currentSavedCentavos === 0;
+        const canHarvestNow = bloomSummaryGoal.currentSavedCentavos > 0 && Boolean(onHarvestGoal);
+
+        return (
+          <ModalContainer
+            open={bloomSummaryGoal !== null}
+            onClose={() => setBloomSummaryGoal(null)}
+            title=""
+          >
+            <div className="space-y-4">
+              {/* Showcase Banner */}
+              <div
+                className="relative overflow-hidden rounded-[24px] border border-[#E7CFA0]/80 dark:border-[#5C4B2A]/80 p-5 flex flex-col items-center text-center gap-2.5"
+                style={{
+                  background: isLanternNight
+                    ? 'linear-gradient(180deg, rgba(46,38,24,0.85), rgba(28,36,29,0.9))'
+                    : `linear-gradient(180deg, ${sw.pillBg}, #FAFDF7)`,
+                }}
+              >
+                <div className="flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-black/30 border border-black/5 px-3 py-1 text-[11px] font-bold text-[var(--ink)]">
+                  <Award size={13} className="text-[#B8862D]" />
+                  <span>{isAlreadyHarvested ? 'Harvested Bloom ✓' : 'Full Bloom Achieved 🌸'}</span>
+                </div>
+
+                <div className="py-1">
+                  <PlantPotIllustration
+                    plantType={bloomSummaryGoal.plantType ?? 'SUNFLOWER'}
+                    progress={1}
+                    size={96}
+                  />
+                </div>
+
+                <div>
+                  <h3 className="font-display text-xl font-medium text-[var(--ink)]">
+                    {bloomSummaryGoal.name}
+                  </h3>
+                  <p className="text-xs font-medium text-[var(--muted-ink)] mt-0.5">
+                    {plantLabel}
+                  </p>
+                </div>
+              </div>
+
+              {/* Poko Note */}
+              <div className="rounded-2xl bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/55 px-3.5 py-2.5 flex items-center gap-3">
+                <GhibliSpiritMascot isLanternNight={isLanternNight} mood="HAPPY" size={34} />
+                <p className="text-xs text-[var(--ink)] leading-relaxed italic font-display">
+                  {isAlreadyHarvested
+                    ? '“Every drop of patience blossomed and returned safely to your wallet.”'
+                    : '“Your little seed reached full bloom! Harvest it into your preferred wallet whenever you’re ready.”'}
+                </p>
+              </div>
+
+              {/* Achievement Details */}
+              <div className="rounded-[22px] bg-[var(--surface-warm)]/45 border border-[var(--outline-variant)]/55 p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--muted-ink)] font-medium">Goal Target</span>
+                  <span className="font-bold text-[var(--ink)] tabular-nums">
+                    {CurrencyFormatter.formatPeso(bloomSummaryGoal.targetAmountCentavos)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--muted-ink)] font-medium">
+                    {isAlreadyHarvested ? 'Total Harvested' : 'Saved & Ready'}
+                  </span>
+                  <span className="font-bold text-[var(--primary)] tabular-nums">
+                    {CurrencyFormatter.formatPeso(
+                      isAlreadyHarvested
+                        ? bloomSummaryGoal.harvestedCentavos ?? bloomSummaryGoal.targetAmountCentavos
+                        : bloomSummaryGoal.currentSavedCentavos,
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--muted-ink)] font-medium">Planted On</span>
+                  <span className="font-bold text-[var(--ink)] tabular-nums">
+                    {PayCycleCalculator.formatFullDate(bloomSummaryGoal.createdAtMillis)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {canHarvestNow && cards.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = bloomSummaryGoal;
+                      const defaultCard =
+                        (target.linkedCardId && cards.some((c) => c.id === target.linkedCardId)
+                          ? target.linkedCardId
+                          : cards[0]?.id) ?? 0;
+                      setBloomSummaryGoal(null);
+                      setHarvestTarget(target);
+                      setHarvestCardId(defaultCard);
+                      setHarvestNote('');
+                    }}
+                    className="w-full h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:brightness-95 transition cursor-pointer"
+                  >
+                    <Wallet size={15} />
+                    <span>Harvest to Wallet</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBloomSummaryGoal(null)}
+                  className={`w-full h-11 rounded-full font-bold text-sm transition cursor-pointer ${
+                    canHarvestNow && cards.length > 0
+                      ? 'bg-[var(--surface-warm)] border border-[var(--outline-variant)] text-[var(--ink)]'
+                      : 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  }`}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </ModalContainer>
+        );
+      })()}
     </div>
   );
 };

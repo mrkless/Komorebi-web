@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   Calendar,
@@ -76,6 +76,9 @@ export const HomeMeadowScreen: React.FC<{
   onNavigateToWallets,
 }) => {
   const [showFilters, setShowFilters] = useState(false);
+  const [activityWindow, setActivityWindow] = useState<'RECENT' | 'DAYS_7' | 'DAYS_30' | 'ALL'>(
+    'RECENT',
+  );
 
   const categoryMap = useMemo(() => {
     const map = new Map<number, Category>();
@@ -133,10 +136,112 @@ export const HomeMeadowScreen: React.FC<{
       });
   }, [uiState.recurringRules, uiState.pendingConfirmationRules]);
 
+  const hasActiveFilters =
+    uiState.ledgerFilter.searchQuery.trim() !== '' ||
+    uiState.ledgerFilter.selectedType !== null ||
+    uiState.ledgerFilter.selectedCardId !== null;
+
+  const {
+    visibleTransactions,
+    effectiveWindowLabel,
+    nextWindowStep,
+    hasMoreOlderLogs,
+  } = useMemo(() => {
+    const all = uiState.filteredTransactions;
+    if (hasActiveFilters) {
+      return {
+        visibleTransactions: all,
+        effectiveWindowLabel: 'Filtered',
+        nextWindowStep: null as 'DAYS_7' | 'DAYS_30' | 'ALL' | null,
+        hasMoreOlderLogs: false,
+      };
+    }
+
+    const todayStart = PayCycleCalculator.startOfDay(Date.now());
+    const yesterdayStart = PayCycleCalculator.startOfDay(todayStart - 86_400_000);
+    const sevenDaysStart = PayCycleCalculator.startOfDay(todayStart - 6 * 86_400_000);
+    const thirtyDaysStart = PayCycleCalculator.startOfDay(todayStart - 29 * 86_400_000);
+
+    const hasTodayOrYesterday = all.some((tx) => tx.timestampMillis >= yesterdayStart);
+    const resolvedWindow =
+      activityWindow === 'RECENT' && !hasTodayOrYesterday ? 'DAYS_7' : activityWindow;
+
+    const recentSlice = all.filter((tx) => tx.timestampMillis >= yesterdayStart);
+    const days7Slice = all.filter((tx) => tx.timestampMillis >= sevenDaysStart);
+    const days30Slice = all.filter((tx) => tx.timestampMillis >= thirtyDaysStart);
+
+    const slice =
+      resolvedWindow === 'RECENT'
+        ? recentSlice
+        : resolvedWindow === 'DAYS_7'
+          ? days7Slice
+          : resolvedWindow === 'DAYS_30'
+            ? days30Slice
+            : all;
+
+    const label =
+      resolvedWindow === 'RECENT'
+        ? 'Today & Yesterday'
+        : resolvedWindow === 'DAYS_7'
+          ? 'Past 7 Days'
+          : resolvedWindow === 'DAYS_30'
+            ? 'Past 30 Days'
+            : 'All Logs';
+
+    let nextStep: 'DAYS_7' | 'DAYS_30' | 'ALL' | null = null;
+    if (slice.length < all.length) {
+      if (resolvedWindow === 'RECENT') {
+        nextStep =
+          days7Slice.length > slice.length
+            ? 'DAYS_7'
+            : days30Slice.length > slice.length
+              ? 'DAYS_30'
+              : 'ALL';
+      } else if (resolvedWindow === 'DAYS_7') {
+        nextStep = days30Slice.length > slice.length ? 'DAYS_30' : 'ALL';
+      } else if (resolvedWindow === 'DAYS_30') {
+        nextStep = 'ALL';
+      }
+    }
+
+    return {
+      visibleTransactions: slice,
+      effectiveWindowLabel: label,
+      nextWindowStep: nextStep,
+      hasMoreOlderLogs: slice.length < all.length,
+    };
+  }, [uiState.filteredTransactions, hasActiveFilters, activityWindow]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || hasActiveFilters) return;
+    let lastExpandAt = 0;
+
+    const handleScroll = () => {
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      if (scrollTop <= 80) {
+        setActivityWindow((cur) => (cur === 'RECENT' ? cur : 'RECENT'));
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastExpandAt < 250) return;
+
+      const docHeight = document.documentElement.scrollHeight;
+      const nearBottom = window.innerHeight + scrollTop >= docHeight - 140;
+      if (nearBottom && nextWindowStep) {
+        lastExpandAt = now;
+        setActivityWindow(nextWindowStep);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [hasActiveFilters, nextWindowStep]);
+
   const groupedTransactions = useMemo(() => {
     const groups: { dayLabel: string; items: LedgerTransaction[] }[] = [];
     const byDay = new Map<string, LedgerTransaction[]>();
-    uiState.filteredTransactions.forEach((tx) => {
+    visibleTransactions.forEach((tx) => {
       const label = PayCycleCalculator.formatDayGroupHeader(tx.timestampMillis);
       const list = byDay.get(label);
       if (list) list.push(tx);
@@ -144,7 +249,7 @@ export const HomeMeadowScreen: React.FC<{
     });
     byDay.forEach((items, dayLabel) => groups.push({ dayLabel, items }));
     return groups;
-  }, [uiState.filteredTransactions]);
+  }, [visibleTransactions]);
 
   const moment = PayCycleCalculator.currentDayMoment();
   const whispers = useMemo(() => {
@@ -291,11 +396,6 @@ export const HomeMeadowScreen: React.FC<{
     uiState.currentCycleIncomeCentavos,
     uiState.currentCycleExpenseCentavos,
   ]);
-
-  const hasActiveFilters =
-    uiState.ledgerFilter.searchQuery.trim() !== '' ||
-    uiState.ledgerFilter.selectedType !== null ||
-    uiState.ledgerFilter.selectedCardId !== null;
 
   return (
     <div className="space-y-4">
@@ -629,16 +729,43 @@ export const HomeMeadowScreen: React.FC<{
           </div>
 
           {activeGardenGoals.length === 0 ? (
-            <div className="rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[var(--muted-ink)]">
-                All planted goals have reached full bloom 🌸
-              </span>
+            <div
+              onClick={() => onGoalClick(uiState.goals[0])}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onGoalClick(uiState.goals[0]);
+                }
+              }}
+              className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-3.5 py-3.5 flex items-center gap-3.5 shadow-xs hover:border-[var(--primary)] transition cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-2xl border border-[#DCE5D5] dark:border-[#374837] bg-gradient-to-b from-[#FAFDF7] to-[#EFF7E8] dark:from-[#232D22] dark:to-[#1D261D] flex items-center justify-center shrink-0">
+                <PlantPotIllustration
+                  plantType={uiState.goals[0]?.plantType ?? 'SUNFLOWER'}
+                  progress={1}
+                  size={48}
+                />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-display text-base font-medium text-[var(--ink)] leading-snug">
+                  Every Goal in Full Bloom
+                </div>
+                <p className="text-[11px] text-[var(--muted-ink)] leading-snug mt-0.5">
+                  {uiState.goals.length} bloomed plant{uiState.goals.length === 1 ? '' : 's'} resting on your shelf
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => onGoalClick(uiState.goals[0])}
-                className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer shrink-0"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddGoalClick();
+                }}
+                className="h-9 px-3.5 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition whitespace-nowrap"
               >
-                Open Shelf ›
+                <Plus size={14} />
+                <span>Plant</span>
               </button>
             </div>
           ) : (
@@ -787,7 +914,7 @@ export const HomeMeadowScreen: React.FC<{
             subtitle={
               hasActiveFilters
                 ? `${uiState.filteredTransactions.length} matching entry(ies)`
-                : `${uiState.filteredTransactions.length} entry(ies)`
+                : `${visibleTransactions.length} of ${uiState.filteredTransactions.length} • ${effectiveWindowLabel}`
             }
           />
           <button
@@ -937,6 +1064,23 @@ export const HomeMeadowScreen: React.FC<{
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {hasMoreOlderLogs && nextWindowStep && (
+          <div className="pt-1 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setActivityWindow(nextWindowStep)}
+              className="rounded-full bg-[var(--surface-warm)]/75 border border-[var(--outline-variant)]/70 px-4 py-1.5 text-[11px] font-bold text-[var(--muted-ink)] hover:text-[var(--ink)] hover:border-[var(--primary)]/50 transition cursor-pointer"
+            >
+              Scroll or tap for{' '}
+              {nextWindowStep === 'DAYS_7'
+                ? 'Past 7 Days'
+                : nextWindowStep === 'DAYS_30'
+                  ? 'Past 30 Days'
+                  : 'All Older Logs'}
+            </button>
           </div>
         )}
       </section>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   BarChart3,
-  Bell,
   CreditCard,
   Home,
   Leaf,
@@ -37,7 +36,6 @@ import {
   CategoryEditorDialog,
   CategoryManagerSheet,
   GoalContributionDialog,
-  NotificationInboxSheet,
   PayBillSheet,
   PayCycleSettingsSheet,
   RecurringRuleEditorSheet,
@@ -106,36 +104,8 @@ export default function App() {
   const [payingRule, setPayingRule] = useState<RecurringRule | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(false);
-  const [inboxReadDate, setInboxReadDate] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.localStorage.getItem('komorebi_inbox_read_date') ?? '' : '',
-  );
 
   const activeSeason = resolveActiveSeason(uiState.payCycleConfig.seasonTheme);
-
-  const todayDateKey = (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })();
-
-  const todayStart = PayCycleCalculator.startOfDay(Date.now());
-  const dueSoonBillsCount = uiState.recurringRules.filter((r) => {
-    if (!r.isActive || r.type !== 'EXPENSE') return false;
-    const days = Math.ceil((r.nextDueDateMillis - todayStart) / 86_400_000);
-    return days <= 7;
-  }).length;
-  const hasMonthlyAlert =
-    uiState.payCycleConfig.monthlyBudgetCentavos > 0 &&
-    uiState.thisMonthExpenseCentavos >= uiState.payCycleConfig.monthlyBudgetCentavos * 0.8;
-  const hasInboxAlerts = dueSoonBillsCount > 0 || hasMonthlyAlert;
-  const hasUnreadInbox = hasInboxAlerts && inboxReadDate !== todayDateKey;
-
-  const markInboxRead = () => {
-    setInboxReadDate(todayDateKey);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('komorebi_inbox_read_date', todayDateKey);
-    }
-  };
 
   const openTransactionSheet = (
     mode: TransactionType,
@@ -264,30 +234,14 @@ export default function App() {
             />
           </div>
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setInboxOpen(true);
-                markInboxRead();
-              }}
-              className="relative flex-1 h-11 px-3 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)] text-xs font-bold text-[var(--ink)] flex items-center justify-center gap-1.5 hover:border-[var(--primary)] transition cursor-pointer"
-            >
-              <Bell size={15} className="text-[var(--muted-ink)]" />
-              <span>Inbox</span>
-              {hasUnreadInbox && (
-                <span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="flex-1 h-11 px-3 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)] text-xs font-bold text-[var(--ink)] flex items-center justify-center gap-1.5 hover:border-[var(--primary)] transition cursor-pointer"
-            >
-              <Settings size={15} className="text-[var(--muted-ink)]" />
-              <span>Settings</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="w-full h-11 px-3.5 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)] text-xs font-bold text-[var(--ink)] flex items-center gap-2.5 hover:border-[var(--primary)] transition cursor-pointer"
+          >
+            <Settings size={16} className="text-[var(--muted-ink)]" />
+            <span>Sanctuary Settings</span>
+          </button>
         </div>
       </aside>
 
@@ -313,20 +267,6 @@ export default function App() {
                   className="w-11 h-11"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setInboxOpen(true);
-                  markInboxRead();
-                }}
-                aria-label="Open Sanctuary Reminders"
-                className="relative w-11 h-11 rounded-full bg-[var(--surface-card)]/95 border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] shadow-xs hover:border-[var(--primary)] transition cursor-pointer"
-              >
-                <Bell size={18} />
-                {hasUnreadInbox && (
-                  <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--surface-card)]" />
-                )}
-              </button>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
@@ -646,22 +586,6 @@ export default function App() {
         recurringRules={uiState.recurringRules}
         onDismiss={() => setViewingTx(null)}
         onDelete={store.deleteTransaction}
-      />
-
-      <NotificationInboxSheet
-        open={inboxOpen}
-        isLanternNight={isLanternNight}
-        hasUnread={hasUnreadInbox}
-        recurringRules={uiState.recurringRules}
-        transactions={uiState.transactions}
-        goals={uiState.goals}
-        categories={uiState.categories}
-        payCycleConfig={uiState.payCycleConfig}
-        spentTodayCentavos={uiState.spentTodayCentavos}
-        totalLiquidBalanceCentavos={uiState.totalLiquidBalanceCentavos}
-        onDismiss={() => setInboxOpen(false)}
-        onPayBill={(rule) => setPayingRule(rule)}
-        onMarkAllRead={markInboxRead}
       />
 
       {/* Offline Indicator, Celebration Burst & Poko Toast */}
