@@ -156,6 +156,7 @@ export function useBudgetStore() {
     } else {
       root.classList.remove('dark');
     }
+    root.style.colorScheme = data.payCycleConfig.darkModeEnabled ? 'dark' : 'light';
     root.style.backgroundColor = bgHex;
     document.body.style.backgroundColor = bgHex;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
