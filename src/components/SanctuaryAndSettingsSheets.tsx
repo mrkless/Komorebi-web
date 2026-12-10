@@ -535,11 +535,24 @@ export const PayBillSheet: React.FC<{
     setNote('');
   }, [open, rule, cards]);
 
+  const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+
+  useEffect(() => {
+    if (!open || !rule) return;
+    const current = cards.find((c) => c.id === cardId);
+    const needed = amountCentavos > 0 ? amountCentavos : 1;
+    if (current && current.balanceCentavos >= needed) return;
+    const ruleCard = cards.find((c) => c.id === rule.cardId && c.balanceCentavos >= needed);
+    const affordable = ruleCard ?? cards.find((c) => c.balanceCentavos >= needed);
+    if (affordable && affordable.id !== cardId) {
+      setCardId(affordable.id);
+    }
+  }, [open, rule, amountCentavos, cardId, cards]);
+
   if (!rule) return null;
 
   const cat = rule.categoryId ? categories.find((c) => c.id === rule.categoryId) : undefined;
   const sw = toPastelSwatch(rule.pastelColorKey ?? cat?.pastelColorKey ?? 'BUTTERCREAM');
-  const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
   const selectedCard = cards.find((c) => c.id === cardId);
   const availableCentavos = selectedCard?.balanceCentavos ?? 0;
   const hasInsufficientFunds = availableCentavos <= 0 || amountCentavos > availableCentavos;
@@ -667,18 +680,24 @@ export const PayBillSheet: React.FC<{
                     : c.cardType === 'EWALLET'
                       ? Smartphone
                       : Landmark;
+                const cantPay =
+                  c.balanceCentavos <= 0 ||
+                  (amountCentavos > 0 && c.balanceCentavos < amountCentavos);
                 return (
                   <button
                     key={c.id}
                     type="button"
+                    disabled={cantPay}
                     onClick={() => setCardId(c.id)}
                     className={`${
                       cards.length > 2 ? 'shrink-0 w-[160px]' : 'w-full'
-                    } rounded-2xl p-3 border text-left transition cursor-pointer flex items-center gap-2.5 ${
-                      selected
-                        ? 'bg-[var(--primary-container)]/75 border-[var(--primary)] ring-1 ring-[var(--primary)]/35'
-                        : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 hover:border-[var(--primary)]/50'
-                    } ${c.balanceCentavos <= 0 ? 'opacity-70' : ''}`}
+                    } rounded-2xl p-3 border text-left transition flex items-center gap-2.5 ${
+                      cantPay
+                        ? 'opacity-45 cursor-not-allowed bg-[var(--surface-card)] border-[var(--outline-variant)]/60'
+                        : selected
+                          ? 'cursor-pointer bg-[var(--primary-container)]/75 border-[var(--primary)] ring-1 ring-[var(--primary)]/35'
+                          : 'cursor-pointer bg-[var(--surface-card)] border-[var(--outline-variant)]/80 hover:border-[var(--primary)]/50'
+                    }`}
                   >
                     <span
                       className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
@@ -807,9 +826,24 @@ export const GoalContributionDialog: React.FC<{
     setNote('');
   }, [open, goal, cards]);
 
+  const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
+
+  useEffect(() => {
+    if (!open || !goal || isWithdraw) return;
+    const current = cards.find((c) => c.id === cardId);
+    const needed = amountCentavos > 0 ? amountCentavos : 1;
+    if (current && current.balanceCentavos >= needed) return;
+    const linked = goal.linkedCardId
+      ? cards.find((c) => c.id === goal.linkedCardId && c.balanceCentavos >= needed)
+      : undefined;
+    const affordable = linked ?? cards.find((c) => c.balanceCentavos >= needed);
+    if (affordable && affordable.id !== cardId) {
+      setCardId(affordable.id);
+    }
+  }, [open, goal, isWithdraw, amountCentavos, cardId, cards]);
+
   if (!goal) return null;
 
-  const amountCentavos = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
   const quickAmounts = buildGoalQuickAmounts(
     goal.monthlyTargetCentavos,
     goal.targetAmountCentavos,
@@ -1044,18 +1078,25 @@ export const GoalContributionDialog: React.FC<{
                     : c.cardType === 'EWALLET'
                       ? Smartphone
                       : Landmark;
+                const cantPay =
+                  !isWithdraw &&
+                  (c.balanceCentavos <= 0 ||
+                    (amountCentavos > 0 && c.balanceCentavos < amountCentavos));
                 return (
                   <button
                     key={c.id}
                     type="button"
+                    disabled={cantPay}
                     onClick={() => setCardId(c.id)}
                     className={`${
                       cards.length > 2 ? 'shrink-0 w-[160px]' : 'w-full'
-                    } rounded-2xl p-3 border text-left transition cursor-pointer flex items-center gap-2.5 ${
-                      selected
-                        ? 'bg-[var(--primary-container)]/75 border-[var(--primary)] ring-1 ring-[var(--primary)]/35'
-                        : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 hover:border-[var(--primary)]/50'
-                    } ${!isWithdraw && c.balanceCentavos <= 0 ? 'opacity-70' : ''}`}
+                    } rounded-2xl p-3 border text-left transition flex items-center gap-2.5 ${
+                      cantPay
+                        ? 'opacity-45 cursor-not-allowed bg-[var(--surface-card)] border-[var(--outline-variant)]/60'
+                        : selected
+                          ? 'cursor-pointer bg-[var(--primary-container)]/75 border-[var(--primary)] ring-1 ring-[var(--primary)]/35'
+                          : 'cursor-pointer bg-[var(--surface-card)] border-[var(--outline-variant)]/80 hover:border-[var(--primary)]/50'
+                    }`}
                   >
                     <span
                       className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   Archive,
   Calendar,
   Check,
@@ -192,8 +193,9 @@ export const CozyCalendarPicker: React.FC<{
 const MiniWalletChip: React.FC<{
   card: BankCard;
   selected: boolean;
+  disabled?: boolean;
   onClick: () => void;
-}> = ({ card, selected, onClick }) => {
+}> = ({ card, selected, disabled = false, onClick }) => {
   const swatch = toPastelSwatch(card.pastelColorKey);
   const CardIcon =
     card.cardType === 'CASH' ? Wallet : card.cardType === 'EWALLET' ? Smartphone : Landmark;
@@ -201,11 +203,14 @@ const MiniWalletChip: React.FC<{
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
-      className={`shrink-0 min-w-[164px] max-w-[205px] rounded-2xl px-3 py-2.5 border text-left transition cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${
-        selected
-          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)] shadow-xs'
-          : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)] hover:border-[var(--primary)]/50'
+      className={`shrink-0 min-w-[164px] max-w-[205px] rounded-2xl px-3 py-2.5 border text-left transition flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${
+        disabled
+          ? 'opacity-45 cursor-not-allowed bg-[var(--surface-card)] border-[var(--outline-variant)]/60 text-[var(--muted-ink)]'
+          : selected
+            ? 'cursor-pointer bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)] shadow-xs'
+            : 'cursor-pointer bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)] hover:border-[var(--primary)]/50'
       }`}
     >
       <span
@@ -304,8 +309,17 @@ export const TransactionEntrySheet: React.FC<{
         ? CurrencyFormatter.formatCentavosToInput(editingTransaction.amountCentavos)
         : '',
     );
+    const preferredCard =
+      !editingTransaction &&
+      !lockToCard &&
+      (resolvedMode === 'EXPENSE' || resolvedMode === 'TRANSFER')
+        ? (initialCardId
+            ? cards.find((c) => c.id === initialCardId && c.balanceCentavos > 0)
+            : undefined) ??
+          cards.find((c) => c.balanceCentavos > 0)
+        : undefined;
     const defaultFrom =
-      editingTransaction?.cardId ?? initialCardId ?? cards[0]?.id ?? 0;
+      editingTransaction?.cardId ?? preferredCard?.id ?? initialCardId ?? cards[0]?.id ?? 0;
     setSelectedCardId(defaultFrom);
     setToCardId(
       editingTransaction?.toCardId ??
@@ -342,16 +356,53 @@ export const TransactionEntrySheet: React.FC<{
 
   const parsedAmount = CurrencyFormatter.parsePesoToCentavos(amountInput) ?? 0;
 
+  useEffect(() => {
+    if (!open || lockToCard) return;
+    if (mode !== 'EXPENSE' && mode !== 'TRANSFER') return;
+    const getEffectiveBalance = (c: BankCard) =>
+      c.balanceCentavos +
+      (isEditing &&
+      editingTransaction !== null &&
+      (editingTransaction.type === 'EXPENSE' || editingTransaction.type === 'TRANSFER') &&
+      editingTransaction.cardId === c.id
+        ? editingTransaction.amountCentavos
+        : 0);
+    const current = cards.find((c) => c.id === selectedCardId);
+    const currentBal = current ? getEffectiveBalance(current) : 0;
+    const needed = parsedAmount > 0 ? parsedAmount : 1;
+    if (currentBal >= needed) return;
+    const affordable = cards.find((c) => getEffectiveBalance(c) >= needed);
+    if (affordable && affordable.id !== selectedCardId) {
+      setSelectedCardId(affordable.id);
+      if (mode === 'TRANSFER' && toCardId === affordable.id) {
+        const other = cards.find((c) => c.id !== affordable.id);
+        if (other) setToCardId(other.id);
+      }
+    }
+  }, [open, lockToCard, mode, parsedAmount, selectedCardId, toCardId, cards, isEditing, editingTransaction]);
+
   const todayStart = PayCycleCalculator.startOfDay(Date.now());
   const selectedDayStart = PayCycleCalculator.startOfDay(timestampMillis);
   const isToday = selectedDayStart === todayStart;
   const isYesterday = selectedDayStart === PayCycleCalculator.startOfDay(todayStart - DAY_MS);
 
   const selectedCard = cards.find((c) => c.id === selectedCardId);
+  const isOutgoing = mode === 'EXPENSE' || mode === 'TRANSFER';
+  const sameOutgoingEditCard =
+    isEditing &&
+    editingTransaction !== null &&
+    (editingTransaction.type === 'EXPENSE' || editingTransaction.type === 'TRANSFER') &&
+    editingTransaction.cardId === selectedCardId;
+  const availableCentavos =
+    (selectedCard?.balanceCentavos ?? 0) +
+    (sameOutgoingEditCard ? editingTransaction.amountCentavos : 0);
+  const hasInsufficientFunds =
+    isOutgoing && (availableCentavos <= 0 || parsedAmount > availableCentavos);
 
   const canSubmit =
     parsedAmount > 0 &&
     selectedCardId > 0 &&
+    !hasInsufficientFunds &&
     (mode !== 'TRANSFER' || (toCardId > 0 && toCardId !== selectedCardId));
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -586,15 +637,46 @@ export const TransactionEntrySheet: React.FC<{
                 )}
               </div>
               <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                {cards.map((c) => (
-                  <MiniWalletChip
-                    key={c.id}
-                    card={c}
-                    selected={c.id === selectedCardId}
-                    onClick={() => setSelectedCardId(c.id)}
-                  />
-                ))}
+                {cards.map((c) => {
+                  const effectiveBal =
+                    c.balanceCentavos +
+                    (isEditing &&
+                    editingTransaction !== null &&
+                    (editingTransaction.type === 'EXPENSE' || editingTransaction.type === 'TRANSFER') &&
+                    editingTransaction.cardId === c.id
+                      ? editingTransaction.amountCentavos
+                      : 0);
+                  const cantPay =
+                    isOutgoing &&
+                    (effectiveBal <= 0 || (parsedAmount > 0 && effectiveBal < parsedAmount));
+                  return (
+                    <MiniWalletChip
+                      key={c.id}
+                      card={c}
+                      selected={c.id === selectedCardId}
+                      disabled={cantPay}
+                      onClick={() => setSelectedCardId(c.id)}
+                    />
+                  );
+                })}
               </div>
+            </div>
+          )}
+
+          {hasInsufficientFunds && (
+            <div
+              className={`rounded-xl px-3 py-2 flex items-start gap-2 text-xs border ${
+                parsedAmount > 0
+                  ? 'bg-[var(--error-container)]/70 border-[var(--error)]/30 text-[var(--on-error-container)]'
+                  : 'bg-[var(--tertiary-container)]/60 border-[var(--tertiary)]/30 text-[var(--on-tertiary-container)]'
+              }`}
+            >
+              <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+              <span>
+                {availableCentavos <= 0
+                  ? `${selectedCard?.name ?? 'This wallet'} has ₱0 available. Add funds or choose another wallet.`
+                  : `Not enough balance in ${selectedCard?.name ?? 'this wallet'} (${CurrencyFormatter.formatPeso(availableCentavos)} available).`}
+              </span>
             </div>
           )}
 

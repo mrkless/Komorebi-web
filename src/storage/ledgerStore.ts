@@ -376,6 +376,8 @@ export const LedgerOperations = {
     },
   ): PersistedLedgerData {
     if (params.amountCentavos <= 0) return state;
+    const card = state.cards.find((c) => c.id === params.cardId);
+    if (!card || card.balanceCentavos < params.amountCentavos) return state;
     const id = state.nextId;
     const tx: LedgerTransaction = {
       id,
@@ -408,6 +410,9 @@ export const LedgerOperations = {
     },
   ): PersistedLedgerData {
     if (params.amountCentavos <= 0 || params.fromCardId === params.toCardId) return state;
+    const fromCard = state.cards.find((c) => c.id === params.fromCardId);
+    const toCard = state.cards.find((c) => c.id === params.toCardId);
+    if (!fromCard || !toCard || fromCard.balanceCentavos < params.amountCentavos) return state;
     const id = state.nextId;
     let cards = adjustCardBalance(state.cards, params.fromCardId, -params.amountCentavos);
     cards = adjustCardBalance(cards, params.toCardId, params.amountCentavos);
