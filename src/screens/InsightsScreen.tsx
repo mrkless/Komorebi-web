@@ -25,6 +25,7 @@ import {
 } from '../components/AnalyticsCharts';
 import { IconBadgeGlyph } from '../components/IconResolver';
 import { MonthlyBudgetGuideDialog } from '../components/SanctuaryAndSettingsSheets';
+import { ModalContainer } from '../components/ModalContainer';
 
 export const InsightsScreen: React.FC<{
   uiState: BudgetUiState;
@@ -32,11 +33,37 @@ export const InsightsScreen: React.FC<{
   onSelectPeriod: (period: AnalyticsPeriod) => void;
   onSelectCard?: (cardId: number | null) => void;
   onSetMonthlyBudget: (amountCentavos: number) => void;
-}> = ({ uiState, isLanternNight, onSelectPeriod, onSetMonthlyBudget }) => {
+  onSetCategoryLimit: (categoryId: number, amountCentavos: number) => void;
+}> = ({
+  uiState,
+  isLanternNight,
+  onSelectPeriod,
+  onSetMonthlyBudget,
+  onSetCategoryLimit,
+}) => {
   const [selectedSliceIndex, setSelectedSliceIndex] = useState<number | null>(null);
   const [showBudgetDialog, setShowBudgetDialog] = useState(false);
+  const [limitTarget, setLimitTarget] = useState<{
+    categoryId: number;
+    categoryName: string;
+  } | null>(null);
+  const [limitInput, setLimitInput] = useState('');
 
   const snap = uiState.analyticsSnapshot;
+
+  const thisMonthByCat = useMemo(() => {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const map = new Map<number, number>();
+    uiState.transactions.forEach((tx) => {
+      if (tx.type === 'EXPENSE' && tx.categoryId && tx.timestampMillis >= monthStart) {
+        map.set(tx.categoryId, (map.get(tx.categoryId) ?? 0) + tx.amountCentavos);
+      }
+    });
+    return map;
+  }, [uiState.transactions]);
+
+  const categoryLimits = uiState.payCycleConfig.categoryLimitsCentavos ?? {};
 
   const pokoMood: PokoMood = useMemo(() => {
     if (snap.netCashflowCentavos > 0 || snap.savingsRatePercent >= 15) return 'HAPPY';
@@ -400,11 +427,25 @@ export const InsightsScreen: React.FC<{
             {snap.categorySlices.map((slice, idx) => {
               const sw = toPastelSwatch(slice.pastelColorKey);
               const selected = selectedSliceIndex === idx;
+              const catId = slice.categoryId;
+              const catLimitCentavos = catId !== null ? (categoryLimits[catId] ?? 0) : 0;
+              const catThisMonthSpent = catId !== null ? (thisMonthByCat.get(catId) ?? 0) : 0;
+              const capPct =
+                catLimitCentavos > 0
+                  ? Math.round((catThisMonthSpent / catLimitCentavos) * 100)
+                  : 0;
               return (
-                <button
+                <div
                   key={slice.categoryId ?? idx}
-                  type="button"
                   onClick={() => setSelectedSliceIndex(selected ? null : idx)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedSliceIndex(selected ? null : idx);
+                    }
+                  }}
                   className={`w-full text-left rounded-2xl p-2.5 transition cursor-pointer ${
                     selected ? 'bg-[var(--primary-container)]/45' : 'hover:bg-[var(--surface-warm)]/50'
                   }`}
@@ -418,20 +459,59 @@ export const InsightsScreen: React.FC<{
                         <IconBadgeGlyph iconKey={slice.iconKey} size={15} />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[var(--ink)] truncate">
-                          {slice.categoryName}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-[var(--ink)] truncate">
+                            {slice.categoryName}
+                          </span>
+                          {catLimitCentavos > 0 && (
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                                capPct > 100
+                                  ? 'bg-[var(--error-container)] text-[var(--on-error-container)]'
+                                  : capPct >= 80
+                                    ? 'bg-[var(--tertiary-container)] text-[var(--on-tertiary-container)]'
+                                    : 'bg-[var(--primary-container)] text-[var(--on-primary-container)]'
+                              }`}
+                            >
+                              {capPct > 100 ? 'Over Cap' : capPct >= 80 ? 'Close' : 'On Track'}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-[var(--muted-ink)]">
                           {slice.transactionCount} transaction{slice.transactionCount === 1 ? '' : 's'}
+                          {catLimitCentavos > 0 &&
+                            ` • ${CurrencyFormatter.formatPesoCompact(catThisMonthSpent)} / ${CurrencyFormatter.formatPesoCompact(catLimitCentavos)} mo cap`}
                         </div>
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-xs font-bold text-[var(--ink)] tabular-nums">
-                        {CurrencyFormatter.formatPeso(slice.amountCentavos)}
-                      </div>
-                      <div className="text-[10px] text-[var(--muted-ink)] tabular-nums">
-                        {Math.round(slice.sharePercent)}%
+                    <div className="flex items-center gap-2 shrink-0">
+                      {catId !== null && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLimitTarget({
+                              categoryId: catId,
+                              categoryName: slice.categoryName,
+                            });
+                            setLimitInput(
+                              catLimitCentavos > 0
+                                ? CurrencyFormatter.formatCentavosToInput(catLimitCentavos)
+                                : '',
+                            );
+                          }}
+                          className="rounded-full bg-[var(--surface-warm)] border border-[var(--outline-variant)]/70 px-2 py-0.5 text-[10px] font-bold text-[var(--muted-ink)] hover:text-[var(--ink)] hover:border-[var(--primary)]/50 cursor-pointer"
+                        >
+                          {catLimitCentavos > 0 ? 'Edit Cap' : 'Set Cap'}
+                        </button>
+                      )}
+                      <div className="text-right">
+                        <div className="text-xs font-bold text-[var(--ink)] tabular-nums">
+                          {CurrencyFormatter.formatPeso(slice.amountCentavos)}
+                        </div>
+                        <div className="text-[10px] text-[var(--muted-ink)] tabular-nums">
+                          {Math.round(slice.sharePercent)}%
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -444,7 +524,7 @@ export const InsightsScreen: React.FC<{
                       }}
                     />
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -558,6 +638,72 @@ export const InsightsScreen: React.FC<{
         onDismiss={() => setShowBudgetDialog(false)}
         onSave={onSetMonthlyBudget}
       />
+
+      <ModalContainer
+        open={limitTarget !== null}
+        onClose={() => setLimitTarget(null)}
+        title={limitTarget ? `${limitTarget.categoryName} Soft Cap` : 'Category Soft Cap'}
+        subtitle="Optional monthly ceiling to watch gently in Insights & Reminders."
+        maxWidthClass="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!limitTarget) return;
+            const parsed = CurrencyFormatter.parsePesoToCentavos(limitInput) ?? 0;
+            onSetCategoryLimit(limitTarget.categoryId, parsed);
+            setLimitTarget(null);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-xs font-bold text-[var(--muted-ink)] mb-1.5">
+              Monthly Soft Limit (₱)
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              placeholder="e.g., 2000"
+              value={limitInput}
+              onChange={(e) => setLimitInput(e.target.value)}
+              className="w-full h-12 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-lg font-bold tabular-nums text-[var(--ink)]"
+            />
+            <div className="flex flex-wrap gap-2 mt-2">
+              {[500, 1000, 2000, 5000].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setLimitInput(String(p))}
+                  className="px-3 py-1.5 rounded-full bg-[var(--surface-warm)] text-xs font-bold text-[var(--ink)] cursor-pointer tabular-nums"
+                >
+                  ₱{p >= 1000 ? `${p / 1000}k` : p}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            {limitTarget && (categoryLimits[limitTarget.categoryId] ?? 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSetCategoryLimit(limitTarget.categoryId, 0);
+                  setLimitTarget(null);
+                }}
+                className="h-11 px-4 rounded-full border border-[var(--outline-variant)] text-xs font-bold text-[var(--muted-ink)] cursor-pointer"
+              >
+                Clear Cap
+              </button>
+            )}
+            <button
+              type="submit"
+              className="flex-1 h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm cursor-pointer"
+            >
+              Save Cap
+            </button>
+          </div>
+        </form>
+      </ModalContainer>
     </div>
   );
 };

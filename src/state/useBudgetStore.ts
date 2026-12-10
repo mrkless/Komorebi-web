@@ -58,6 +58,44 @@ const DEFAULT_FILTER: LedgerFilterState = {
   selectedType: null,
 };
 
+function getTodayDateKey(nowMillis: number = Date.now()): string {
+  const d = new Date(nowMillis);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+async function dispatchSystemNotification(
+  title: string,
+  body: string,
+  tag: string,
+): Promise<boolean> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && 'showNotification' in reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/images/ic_app_icon_fg.jpg',
+          tag,
+        });
+        return true;
+      }
+    }
+    new Notification(title, {
+      body,
+      icon: '/images/ic_app_icon_fg.jpg',
+      tag,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function useBudgetStore() {
   const [data, setData] = useState<PersistedLedgerData>(() => {
     const loaded = loadLedgerData();
@@ -527,6 +565,29 @@ export function useBudgetStore() {
     [uiState.goals, emitToast],
   );
 
+  const harvestGoal = useCallback(
+    (goalId: number, cardId: number, note = '') => {
+      const goalName = uiState.goals.find((g) => g.id === goalId)?.name ?? 'goal';
+      const walletName = uiState.cards.find((c) => c.id === cardId)?.name ?? 'wallet';
+      let harvested = 0;
+      setData((prev) => {
+        const res = LedgerOperations.harvestGoal(prev, goalId, cardId, note);
+        harvested = res.harvested;
+        return res.nextState;
+      });
+      window.setTimeout(() => {
+        if (harvested > 0) {
+          setCelebrationBurstKey((k) => k + 1);
+          emitToast(
+            `Harvested ${CurrencyFormatter.formatPeso(harvested)} from ${goalName} to ${walletName}!`,
+            { isCelebration: true, mood: 'HAPPY' },
+          );
+        }
+      }, 0);
+    },
+    [uiState.goals, uiState.cards, emitToast],
+  );
+
   const saveRecurringRule = useCallback(
     (rule: Omit<RecurringRule, 'id'> & { id?: number }) => {
       updateData((prev) => LedgerOperations.saveRecurringRule(prev, rule));
@@ -581,10 +642,26 @@ export function useBudgetStore() {
 
   const updatePayCycleConfig = useCallback(
     (config: PayCycleConfig) => {
+      const wasEnabled = data.payCycleConfig.notificationsEnabled;
       updateData((prev) => ({ ...prev, payCycleConfig: config }));
+      if (!wasEnabled && config.notificationsEnabled && typeof window !== 'undefined' && 'Notification' in window) {
+        if (Notification.permission === 'default') {
+          Notification.requestPermission()
+            .then((perm) => {
+              emitToast(
+                perm === 'granted'
+                  ? 'Phone & browser reminders enabled!'
+                  : 'Reminders saved (in-app only — browser permission denied)',
+                { mood: perm === 'granted' ? 'HAPPY' : 'CALM' },
+              );
+            })
+            .catch(() => emitToast('Settings saved', { mood: 'HAPPY' }));
+          return;
+        }
+      }
       emitToast('Settings saved', { mood: 'HAPPY' });
     },
-    [updateData, emitToast],
+    [data.payCycleConfig.notificationsEnabled, updateData, emitToast],
   );
 
   const completeWelcomeSetup = useCallback(
@@ -613,6 +690,9 @@ export function useBudgetStore() {
         ...prev,
         payCycleConfig: { ...prev.payCycleConfig, notificationsEnabled: enabled },
       }));
+      if (enabled && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
     },
     [updateData],
   );
@@ -634,13 +714,36 @@ export function useBudgetStore() {
     [updateData, emitToast],
   );
 
+  const setCategoryLimitCentavos = useCallback(
+    (categoryId: number, amountCentavos: number) => {
+      const clamped = Math.max(0, amountCentavos);
+      updateData((prev) => {
+        const nextLimits = { ...(prev.payCycleConfig.categoryLimitsCentavos ?? {}) };
+        if (clamped > 0) {
+          nextLimits[categoryId] = clamped;
+        } else {
+          delete nextLimits[categoryId];
+        }
+        return {
+          ...prev,
+          payCycleConfig: {
+            ...prev.payCycleConfig,
+            categoryLimitsCentavos: nextLimits,
+          },
+        };
+      });
+      emitToast(
+        clamped > 0
+          ? `Category soft limit set to ${CurrencyFormatter.formatPesoCompact(clamped)}`
+          : 'Category soft limit cleared',
+        { mood: 'HAPPY' },
+      );
+    },
+    [updateData, emitToast],
+  );
+
   const sendTestNotification = useCallback(async () => {
-    const config = uiState.payCycleConfig;
-    const msg = config.showPaydayCountdown
-      ? uiState.payCycleWindow.daysUntilNextPayday === 0
-        ? `Today is ${uiState.payCycleWindow.nextPaydayLabel}! Safe to Spend: ${CurrencyFormatter.formatPeso(uiState.safeToSpendCentavos)}.`
-        : `${uiState.payCycleWindow.daysUntilNextPayday}d until ${uiState.payCycleWindow.nextPaydayLabel}. Safe to Spend: ${CurrencyFormatter.formatPeso(uiState.safeToSpendCentavos)}.`
-      : `Safe to Spend: ${CurrencyFormatter.formatPeso(uiState.safeToSpendCentavos)} • Cash & Cards: ${CurrencyFormatter.formatPeso(uiState.totalLiquidBalanceCentavos)}.`;
+    const msg = `Total Balance: ${CurrencyFormatter.formatPeso(uiState.totalLiquidBalanceCentavos)} • Spent Today: ${CurrencyFormatter.formatPeso(uiState.spentTodayCentavos)}.`;
 
     if (typeof window !== 'undefined' && 'Notification' in window) {
       try {
@@ -649,19 +752,110 @@ export function useBudgetStore() {
           perm = await Notification.requestPermission();
         }
         if (perm === 'granted') {
-          new Notification('Komorebi Budget Reminder', {
-            body: msg,
-            icon: '/images/ic_app_icon_fg.jpg',
-          });
-          emitToast('Browser reminder notification sent!', { mood: 'HAPPY' });
-          return;
+          const sent = await dispatchSystemNotification(
+            'Komorebi Budget Reminder',
+            msg,
+            'komorebi-test-reminder',
+          );
+          if (sent) {
+            emitToast('Browser reminder notification sent!', { mood: 'HAPPY' });
+            return;
+          }
         }
       } catch {
         // Fallback to in-app reminder toast
       }
     }
     emitToast(`Reminder preview: ${msg}`, { mood: 'CALM' });
-  }, [uiState, emitToast]);
+  }, [uiState.totalLiquidBalanceCentavos, uiState.spentTodayCentavos, emitToast]);
+
+  // Automatic bill-due and scheduled daily check-in reminders
+  useEffect(() => {
+    if (!data.payCycleConfig.notificationsEnabled || typeof window === 'undefined') return;
+
+    const runChecks = async () => {
+      const now = Date.now();
+      const todayKey = getTodayDateKey(now);
+      const todayStart = PayCycleCalculator.startOfDay(now);
+
+      // 1. Bill due reminders (overdue, due today, or due tomorrow)
+      const billStorageKey = `komorebi_bill_notified_${todayKey}`;
+      if (!window.localStorage.getItem(billStorageKey)) {
+        const dueSoon = data.recurringRules
+          .filter((r) => r.isActive && r.type === 'EXPENSE')
+          .map((r) => ({
+            rule: r,
+            daysUntil: Math.ceil((r.nextDueDateMillis - todayStart) / 86_400_000),
+          }))
+          .filter((item) => item.daysUntil <= 1)
+          .sort((a, b) => a.daysUntil - b.daysUntil);
+
+        if (dueSoon.length > 0) {
+          const first = dueSoon[0];
+          const timing =
+            first.daysUntil < 0
+              ? 'is overdue'
+              : first.daysUntil === 0
+                ? 'is due today'
+                : 'is due tomorrow';
+          const body =
+            dueSoon.length === 1
+              ? `${first.rule.title} (${CurrencyFormatter.formatPeso(first.rule.amountCentavos)}) ${timing}.`
+              : `${dueSoon.length} bills need attention — next: ${first.rule.title} ${timing}.`;
+
+          window.localStorage.setItem(billStorageKey, '1');
+          const sent = await dispatchSystemNotification(
+            'Komorebi Bill Reminder',
+            body,
+            `komorebi-bills-${todayKey}`,
+          );
+          emitToast(sent ? `Reminder: ${body}` : body, { mood: 'CALM' });
+        }
+      }
+
+      // 2. Scheduled daily check-in (9 AM Morning or 8 PM Lantern)
+      const checkinStorageKey = `komorebi_daily_checkin_${todayKey}`;
+      const currentHour = new Date(now).getHours();
+      if (
+        currentHour >= data.payCycleConfig.reminderHour &&
+        !window.localStorage.getItem(checkinStorageKey)
+      ) {
+        const activeGoal = data.goals.find((g) => !g.isCompleted);
+        const goalNote = activeGoal
+          ? ` • ${activeGoal.name}: ${Math.round(
+              (activeGoal.currentSavedCentavos / Math.max(1, activeGoal.targetAmountCentavos)) * 100,
+            )}%`
+          : '';
+        const title =
+          data.payCycleConfig.reminderHour < 12
+            ? 'Komorebi Morning Check-In'
+            : 'Komorebi Lantern Check-In';
+        const body = `Spent today: ${CurrencyFormatter.formatPeso(uiState.spentTodayCentavos)} • Balance: ${CurrencyFormatter.formatPesoCompact(uiState.totalLiquidBalanceCentavos)}${goalNote}`;
+
+        window.localStorage.setItem(checkinStorageKey, '1');
+        const sent = await dispatchSystemNotification(
+          title,
+          body,
+          `komorebi-checkin-${todayKey}`,
+        );
+        if (!sent) {
+          emitToast(`${title}: ${body}`, { mood: 'CALM' });
+        }
+      }
+    };
+
+    runChecks();
+    const timer = window.setInterval(runChecks, 60_000);
+    return () => window.clearInterval(timer);
+  }, [
+    data.payCycleConfig.notificationsEnabled,
+    data.payCycleConfig.reminderHour,
+    data.recurringRules,
+    data.goals,
+    uiState.spentTodayCentavos,
+    uiState.totalLiquidBalanceCentavos,
+    emitToast,
+  ]);
 
   const reopenWelcome = useCallback(() => {
     updateData((prev) => ({
@@ -712,6 +906,7 @@ export function useBudgetStore() {
     deleteGoal,
     contributeToGoal,
     withdrawFromGoal,
+    harvestGoal,
     saveRecurringRule,
     toggleRecurringRule,
     deleteRecurringRule,
@@ -722,6 +917,7 @@ export function useBudgetStore() {
     toggleDarkMode,
     setNotificationsEnabled,
     setMonthlyBudgetCentavos,
+    setCategoryLimitCentavos,
     sendTestNotification,
     reopenWelcome,
     clearLedgerRecords,

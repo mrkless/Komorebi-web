@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  Calendar,
   Check,
   Leaf,
   Minus,
@@ -8,7 +9,6 @@ import {
   ReceiptText,
   Search,
   SkipForward,
-  Sprout,
   Wallet,
   X,
 } from 'lucide-react';
@@ -26,6 +26,7 @@ import {
 import { BudgetUiState } from '../state/useBudgetStore';
 import { CurrencyFormatter } from '../domain/currencyFormatter';
 import { PayCycleCalculator } from '../domain/payCycleCalculator';
+import { IconBadgeGlyph } from '../components/IconResolver';
 import {
   AnimatedPesoText,
   GhibliSpiritMascot,
@@ -99,6 +100,38 @@ export const HomeMeadowScreen: React.FC<{
     uiState.recurringRules.forEach((r) => map.set(r.id, r));
     return map;
   }, [uiState.recurringRules]);
+
+  const activeGardenGoals = useMemo(
+    () =>
+      uiState.goals.filter(
+        (g) => !(g.isCompleted || g.isHarvested || g.currentSavedCentavos >= g.targetAmountCentavos),
+      ),
+    [uiState.goals],
+  );
+
+  const upcomingBillsSoon = useMemo(() => {
+    const todayStart = PayCycleCalculator.startOfDay(Date.now());
+    const pendingIds = new Set(uiState.pendingConfirmationRules.map((r) => r.id));
+    return uiState.recurringRules
+      .filter((r) => {
+        if (!r.isActive || r.type !== 'EXPENSE' || pendingIds.has(r.id)) return false;
+        const daysUntil = Math.ceil((r.nextDueDateMillis - todayStart) / 86_400_000);
+        return daysUntil <= 7;
+      })
+      .sort((a, b) => a.nextDueDateMillis - b.nextDueDateMillis)
+      .map((rule) => {
+        const daysUntil = Math.ceil((rule.nextDueDateMillis - todayStart) / 86_400_000);
+        const badgeLabel =
+          daysUntil < 0
+            ? 'Overdue'
+            : daysUntil === 0
+              ? 'Due Today'
+              : daysUntil === 1
+                ? 'Tomorrow'
+                : `In ${daysUntil}d`;
+        return { rule, daysUntil, badgeLabel };
+      });
+  }, [uiState.recurringRules, uiState.pendingConfirmationRules]);
 
   const groupedTransactions = useMemo(() => {
     const groups: { dayLabel: string; items: LedgerTransaction[] }[] = [];
@@ -277,6 +310,22 @@ export const HomeMeadowScreen: React.FC<{
           />
           <MeadowFloatingMotes isLanternNight={isLanternNight} className="opacity-65" />
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/65 to-transparent" />
+          <span
+            className={`absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold shadow-sm backdrop-blur-sm border ${
+              isLanternNight
+                ? 'bg-[#3A3528]/80 border-[#6F6652]/65 text-[#F6F1E3]'
+                : 'bg-[#E3F4E1]/92 border-[#C2DFBE] text-[#223C24]'
+            }`}
+          >
+            <Calendar size={12} />
+            <span>
+              {new Date().toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+              })}
+            </span>
+          </span>
         </div>
 
         <div className="px-5 pb-5 pt-0.5 space-y-3.5">
@@ -449,11 +498,92 @@ export const HomeMeadowScreen: React.FC<{
                   className="h-9 px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Check size={13} />
-                  Post
+                  {rule.type === 'EXPENSE' ? 'Pay' : 'Post'}
                 </button>
               </div>
             </div>
           ))}
+        </section>
+      )}
+
+      {/* Upcoming Bills (Next 7 Days) */}
+      {upcomingBillsSoon.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <div className="flex items-center gap-1.5">
+              <ReceiptText size={14} className="text-[var(--tertiary)] shrink-0" />
+              <h3 className="font-display text-sm font-medium text-[var(--ink)]">
+                Upcoming Bills
+              </h3>
+              <span className="text-[11px] text-[var(--muted-ink)]">• Next 7d</span>
+            </div>
+            <span className="rounded-full bg-[var(--tertiary-container)]/80 text-[var(--on-tertiary-container)] px-2 py-0.5 text-[10px] font-bold">
+              {upcomingBillsSoon.length} due
+            </span>
+          </div>
+
+          <div
+            className={
+              upcomingBillsSoon.length === 1
+                ? 'space-y-2'
+                : 'flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5'
+            }
+          >
+            {upcomingBillsSoon.map(({ rule, daysUntil, badgeLabel }) => {
+              const cat = rule.categoryId ? categoryMap.get(rule.categoryId) : undefined;
+              const sw = toPastelSwatch(
+                rule.pastelColorKey ?? cat?.pastelColorKey ?? 'BUTTERCREAM',
+              );
+              return (
+                <div
+                  key={rule.id}
+                  className={`rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-4 py-3.5 flex items-center justify-between gap-3 shadow-xs ${
+                    upcomingBillsSoon.length > 1 ? 'shrink-0 min-w-[275px] max-w-[315px]' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span
+                      className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border border-black/5"
+                      style={{ backgroundColor: sw.pillBg, color: sw.pillInk }}
+                    >
+                      <IconBadgeGlyph iconKey={cat?.iconKey ?? 'UTILITIES'} size={17} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-bold text-[var(--ink)] truncate">
+                          {rule.title}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                            daysUntil <= 0
+                              ? 'bg-[var(--error-container)] text-[var(--on-error-container)]'
+                              : 'bg-[var(--tertiary-container)] text-[var(--on-tertiary-container)]'
+                          }`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--muted-ink)] tabular-nums mt-0.5 truncate">
+                        {rule.isVariableAmount && rule.amountCentavos === 0
+                          ? 'Variable'
+                          : CurrencyFormatter.formatPeso(rule.amountCentavos)}{' '}
+                        • {PayCycleCalculator.formatShortDate(rule.nextDueDateMillis)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onConfirmPendingRule(rule.id)}
+                    className="h-9 px-3.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 hover:brightness-95 active:scale-95 transition cursor-pointer"
+                  >
+                    <Wallet size={13} />
+                    <span>Pay</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 
@@ -491,22 +621,35 @@ export const HomeMeadowScreen: React.FC<{
             />
             <button
               type="button"
-              onClick={onAddGoalClick}
-              className="h-9 px-3.5 rounded-[14px] bg-[#D7F0FB] dark:bg-[#213A4A] text-[#143345] dark:text-[#DDF1FA] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 hover:brightness-95 active:scale-95 transition"
+              onClick={() => onGoalClick(uiState.goals[0])}
+              className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer shrink-0 py-1 px-1.5"
             >
-              <Sprout size={14} />
-              <span>Plant</span>
+              View Garden ›
             </button>
           </div>
 
-          <div
-            className={
-              uiState.goals.length === 1
-                ? 'space-y-3'
-                : 'flex gap-3 overflow-x-auto no-scrollbar pb-1'
-            }
-          >
-            {uiState.goals.map((goal) => {
+          {activeGardenGoals.length === 0 ? (
+            <div className="rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-xs font-medium text-[var(--muted-ink)]">
+                All planted goals have reached full bloom 🌸
+              </span>
+              <button
+                type="button"
+                onClick={() => onGoalClick(uiState.goals[0])}
+                className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer shrink-0"
+              >
+                Open Shelf ›
+              </button>
+            </div>
+          ) : (
+            <div
+              className={
+                activeGardenGoals.length === 1
+                  ? 'space-y-3'
+                  : 'flex gap-3 overflow-x-auto no-scrollbar pb-1'
+              }
+            >
+              {activeGardenGoals.map((goal) => {
               const sw = toPastelSwatch(goal.pastelColorKey);
               const progress =
                 goal.targetAmountCentavos > 0
@@ -538,7 +681,7 @@ export const HomeMeadowScreen: React.FC<{
                     }
                   }}
                   className={`${
-                    uiState.goals.length === 1 ? 'w-full' : 'shrink-0 w-[295px]'
+                    activeGardenGoals.length === 1 ? 'w-full' : 'shrink-0 w-[295px]'
                   } relative overflow-hidden rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 p-3.5 hover:border-[var(--primary)] transition cursor-pointer shadow-xs`}
                 >
                   {/* Subtle pastel glow */}
@@ -632,6 +775,7 @@ export const HomeMeadowScreen: React.FC<{
               );
             })}
           </div>
+          )}
         </section>
       )}
 

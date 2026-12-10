@@ -3,6 +3,8 @@ import {
   Calendar,
   Check,
   Clock,
+  PauseCircle,
+  PlayCircle,
   Plus,
   ReceiptText,
   SkipForward,
@@ -23,6 +25,7 @@ import { PayCycleCalculator } from '../domain/payCycleCalculator';
 import { IconBadgeGlyph } from '../components/IconResolver';
 import { SectionHeading } from '../components/GhibliMotion';
 import { TransactionRowCard } from '../components/TransactionRowCard';
+import { ModalContainer } from '../components/ModalContainer';
 
 const DAY_MS = 86_400_000;
 
@@ -115,6 +118,7 @@ export const BillsScreen: React.FC<{
   onTransactionClick,
 }) => {
   const [activeChip, setActiveChip] = useState<BillFilterChip>('ALL');
+  const [historyRule, setHistoryRule] = useState<RecurringRule | null>(null);
 
   const cardMap = useMemo(() => {
     const map = new Map<number, BankCard>();
@@ -174,6 +178,31 @@ export const BillsScreen: React.FC<{
         .reduce((acc, tx) => acc + tx.amountCentavos, 0),
     [transactions, payCycleWindow],
   );
+
+  const billsStatusBadge = useMemo(() => {
+    if (activeExpenseRules.length === 0 && paidThisCycleCentavos === 0) {
+      return { icon: '☁️', label: 'Unhurried Desk' };
+    }
+    const todayStart = PayCycleCalculator.startOfDay(Date.now());
+    const overdueCount = activeExpenseRules.filter((r) => r.nextDueDateMillis < todayStart).length;
+    if (overdueCount > 0) {
+      return { icon: '🌧️', label: 'Gathering Clouds' };
+    }
+    const dueSoonCount = activeExpenseRules.filter((r) => {
+      const days = Math.ceil((r.nextDueDateMillis - todayStart) / DAY_MS);
+      return days >= 0 && days <= 7;
+    }).length;
+    if (dueSoonCount > 0) {
+      return { icon: '🌅', label: 'Lantern Alert' };
+    }
+    if (paidThisCycleCentavos > 0 && allUpcomingCentavos === 0) {
+      return { icon: '✨', label: 'Clear Skies' };
+    }
+    if (paidThisCycleCentavos > 0) {
+      return { icon: '🍃', label: 'Gentle Breeze' };
+    }
+    return { icon: '🌤️', label: 'Steady Horizon' };
+  }, [activeExpenseRules, paidThisCycleCentavos, allUpcomingCentavos]);
 
   const displayedRules = useMemo(() => {
     const expenseOnly = sortedRules.filter((r) => r.type !== 'INCOME');
@@ -307,6 +336,16 @@ export const BillsScreen: React.FC<{
             referrerPolicy="no-referrer"
           />
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/65 to-transparent" />
+          <span
+            className={`absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold shadow-sm backdrop-blur-sm border ${
+              isLanternNight
+                ? 'bg-[#2C2416]/85 border-[#5A4828]/70 text-[#FFE8A3]'
+                : 'bg-[#FFF5D6]/92 border-[#EAD89C] text-[#5B4414]'
+            }`}
+          >
+            <span>{billsStatusBadge.icon}</span>
+            <span>{billsStatusBadge.label}</span>
+          </span>
         </div>
 
         <div className="px-3.5 sm:px-4 pb-4 pt-0.5 grid grid-cols-2 gap-2.5">
@@ -520,55 +559,53 @@ export const BillsScreen: React.FC<{
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--outline-variant)]/40">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={rule.isActive}
-                    aria-label={`Toggle ${rule.title} active`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleRuleActive(rule.id);
-                    }}
-                    className="inline-flex items-center gap-2 cursor-pointer group"
-                  >
-                    <span
-                      className={`relative w-9 h-5 rounded-full border transition ${
-                        rule.isActive
-                          ? 'bg-[var(--primary)] border-[var(--primary)]'
-                          : 'bg-[var(--surface-warm)] border-[var(--outline)]/50'
-                      }`}
-                    >
-                      <span
-                        className={`block w-3.5 h-3.5 rounded-full transition-transform mt-[2px] ${
-                          rule.isActive
-                            ? 'translate-x-[18px] bg-[var(--on-primary)]'
-                            : 'translate-x-[2px] bg-[var(--muted-ink)]/70'
-                        }`}
-                      />
-                    </span>
-                    <span
-                      className={`text-xs font-bold ${
-                        rule.isActive ? 'text-[var(--ink)]' : 'text-[var(--muted-ink)]'
-                      }`}
-                    >
-                      {rule.isActive ? 'Active' : 'Paused'}
-                    </span>
-                  </button>
+                  <span className="text-[11px] font-medium text-[var(--muted-ink)]">
+                    {rule.isActive ? 'Tap card to edit' : 'Paused • Tap to edit'}
+                  </span>
 
                   <div className="flex items-center gap-1.5">
-                    {dueBadge.isUrgent && rule.isActive && (
+                    <button
+                      type="button"
+                      title="Payment history"
+                      aria-label={`View payment history for ${rule.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHistoryRule(rule);
+                      }}
+                      className="w-9 h-9 rounded-2xl bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/55 text-[var(--muted-ink)] inline-flex items-center justify-center hover:text-[var(--ink)] hover:border-[var(--outline)] active:scale-95 transition cursor-pointer"
+                    >
+                      <Clock size={15} />
+                    </button>
+                    {rule.isActive && (
                       <button
                         type="button"
+                        title="Skip this cycle"
+                        aria-label={`Skip ${rule.title} to next cycle`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSkipRule(rule.id);
                         }}
-                        className="h-8 px-3 rounded-full bg-[var(--surface-warm)] text-[11px] font-bold text-[var(--muted-ink)] flex items-center gap-1 hover:brightness-95 cursor-pointer"
+                        className="w-9 h-9 rounded-2xl bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/55 text-[var(--muted-ink)] inline-flex items-center justify-center hover:text-[var(--ink)] hover:border-[var(--outline)] active:scale-95 transition cursor-pointer"
                       >
-                        <SkipForward size={12} />
-                        <span>Skip</span>
+                        <SkipForward size={15} />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      title={rule.isActive ? 'Pause bill' : 'Resume bill'}
+                      aria-label={rule.isActive ? `Pause ${rule.title}` : `Resume ${rule.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleRuleActive(rule.id);
+                      }}
+                      className={`w-9 h-9 rounded-2xl border inline-flex items-center justify-center active:scale-95 transition cursor-pointer ${
+                        rule.isActive
+                          ? 'bg-[var(--surface-warm)]/65 border-[var(--outline-variant)]/55 text-[var(--muted-ink)] hover:text-[var(--ink)] hover:border-[var(--outline)]'
+                          : 'bg-[var(--primary-container)] border-[var(--primary)]/50 text-[var(--on-primary-container)]'
+                      }`}
+                    >
+                      {rule.isActive ? <PauseCircle size={16} /> : <PlayCircle size={16} />}
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -593,7 +630,7 @@ export const BillsScreen: React.FC<{
         <section className="space-y-2.5 pt-1">
           <SectionHeading
             title="Recent Bill Payments"
-            subtitle="Tap an entry to view or adjust"
+            subtitle="Tap an entry to view complete log"
           />
           <div className="space-y-2">
             {recentBillPayments.map((tx) => (
@@ -610,6 +647,83 @@ export const BillsScreen: React.FC<{
           </div>
         </section>
       )}
+
+      {/* Bill Payment History Modal */}
+      {historyRule && (() => {
+        const billPayments = transactions
+          .filter((tx) => tx.recurringRuleId === historyRule.id)
+          .sort((a, b) => b.timestampMillis - a.timestampMillis);
+        const totalPaid = billPayments.reduce((acc, tx) => acc + tx.amountCentavos, 0);
+        const avgPaid = billPayments.length > 0 ? Math.round(totalPaid / billPayments.length) : 0;
+
+        return (
+          <ModalContainer
+            open={historyRule !== null}
+            onClose={() => setHistoryRule(null)}
+            title={historyRule.title}
+            subtitle="Payment history & variable amount trend"
+          >
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-2xl bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/55 px-3 py-2.5">
+                  <div className="text-[10px] text-[var(--muted-ink)]">Total Paid</div>
+                  <div className="text-xs font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                    {CurrencyFormatter.formatPesoCompact(totalPaid)}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/55 px-3 py-2.5">
+                  <div className="text-[10px] text-[var(--muted-ink)]">Payments</div>
+                  <div className="text-xs font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                    {billPayments.length}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[var(--surface-warm)]/65 border border-[var(--outline-variant)]/55 px-3 py-2.5">
+                  <div className="text-[10px] text-[var(--muted-ink)]">Average</div>
+                  <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5">
+                    {CurrencyFormatter.formatPesoCompact(avgPaid)}
+                  </div>
+                </div>
+              </div>
+
+              {billPayments.length === 0 ? (
+                <div className="rounded-2xl bg-[var(--surface-warm)]/45 border border-[var(--outline-variant)]/50 p-5 text-center text-xs text-[var(--muted-ink)]">
+                  No payments recorded for {historyRule.title} yet.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                  {billPayments.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="rounded-2xl bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/55 px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--ink)]">
+                          {PayCycleCalculator.formatFullDate(tx.timestampMillis)}
+                        </div>
+                        <div className="text-[11px] text-[var(--muted-ink)] truncate mt-0.5">
+                          {cardMap.get(tx.cardId)?.name ?? 'Wallet'}
+                          {tx.note.trim() ? ` • ${tx.note}` : ''}
+                        </div>
+                      </div>
+                      <div className="text-xs font-bold text-[var(--ink)] tabular-nums shrink-0">
+                        {CurrencyFormatter.formatPeso(tx.amountCentavos)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setHistoryRule(null)}
+                className="w-full h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm cursor-pointer hover:brightness-95 transition"
+              >
+                Close
+              </button>
+            </div>
+          </ModalContainer>
+        );
+      })()}
     </div>
   );
 };

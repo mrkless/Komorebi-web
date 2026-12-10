@@ -382,6 +382,8 @@ export interface SavingsGoal {
   plantType?: PlantType;
   targetDateMillis?: number | null;
   isCompleted: boolean;
+  isHarvested?: boolean;
+  harvestedCentavos?: number;
   createdAtMillis: number;
 }
 
@@ -411,6 +413,16 @@ export interface GoalSplitAllocation {
   amountCentavos: number;
 }
 
+export type SeasonTheme = 'AUTO' | 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER';
+
+export const SEASON_THEME_LABELS: Record<SeasonTheme, string> = {
+  AUTO: 'Auto',
+  SPRING: 'Sakura',
+  SUMMER: 'Meadow',
+  AUTUMN: 'Maple',
+  WINTER: 'Snow',
+};
+
 export interface PayCycleConfig {
   cycleType: PayCycleType;
   weeklyPayDayOfWeek: number; // 0=Sun..6=Sat (JS Date.getDay)
@@ -425,6 +437,8 @@ export interface PayCycleConfig {
   showPaydayCountdown: boolean;
   reminderHour: number;
   monthlyBudgetCentavos: number;
+  seasonTheme?: SeasonTheme;
+  categoryLimitsCentavos?: Record<number, number>;
 }
 
 export interface PayCycleWindow {

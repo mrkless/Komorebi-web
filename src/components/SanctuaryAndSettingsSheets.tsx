@@ -31,13 +31,16 @@ import {
   FLOWER_PLANT_TYPES,
   ICON_KEYS,
   IconKey,
+  LedgerTransaction,
   PLANT_TYPE_LABELS,
   PayCycleConfig,
   PastelColorKey,
   PlantType,
   RecurringFrequency,
   RecurringRule,
+  SEASON_THEME_LABELS,
   SavingsGoal,
+  SeasonTheme,
   TREE_PLANT_TYPES,
   toPastelSwatch,
 } from '../types/models';
@@ -1755,6 +1758,35 @@ export const PayCycleSettingsSheet: React.FC<{
                   </div>
                 )}
               </div>
+
+              {/* Season Atmosphere */}
+              <div className="px-4 py-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[var(--ink)]">Season Petals</div>
+                  <div className="text-[11px] text-[var(--muted-ink)]">
+                    Falling leaves, sakura, maple &amp; snow
+                  </div>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {(Object.keys(SEASON_THEME_LABELS) as SeasonTheme[]).map((key) => {
+                    const active = (draft.seasonTheme ?? 'AUTO') === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => updateAndSave({ ...draft, seasonTheme: key })}
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border cursor-pointer transition ${
+                          active
+                            ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)]'
+                            : 'bg-[var(--surface-card)] border-[var(--outline-variant)] text-[var(--muted-ink)] hover:border-[var(--primary)]/50'
+                        }`}
+                      >
+                        {SEASON_THEME_LABELS[key]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1784,7 +1816,7 @@ export const PayCycleSettingsSheet: React.FC<{
               <div className="w-9 h-9 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center">
                 <BookOpen size={17} />
               </div>
-              <span>Story</span>
+              <span>Summary Book</span>
             </button>
             <button
               type="button"
@@ -1969,6 +2001,275 @@ export const MonthlyBudgetGuideDialog: React.FC<{
           </button>
         </div>
       </form>
+    </ModalContainer>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// In-App Notification Bell / Inbox Sheet
+// ---------------------------------------------------------------------------
+
+export const NotificationInboxSheet: React.FC<{
+  open: boolean;
+  isLanternNight: boolean;
+  hasUnread: boolean;
+  recurringRules: RecurringRule[];
+  transactions: LedgerTransaction[];
+  goals: SavingsGoal[];
+  categories: Category[];
+  payCycleConfig: PayCycleConfig;
+  spentTodayCentavos: number;
+  totalLiquidBalanceCentavos: number;
+  onDismiss: () => void;
+  onPayBill: (rule: RecurringRule) => void;
+  onMarkAllRead: () => void;
+}> = ({
+  open,
+  isLanternNight,
+  hasUnread,
+  recurringRules,
+  transactions,
+  goals,
+  categories,
+  payCycleConfig,
+  spentTodayCentavos,
+  totalLiquidBalanceCentavos,
+  onDismiss,
+  onPayBill,
+  onMarkAllRead,
+}) => {
+  const todayStart = PayCycleCalculator.startOfDay(Date.now());
+  const upcomingBills = recurringRules
+    .filter((r) => r.isActive && r.type === 'EXPENSE')
+    .map((rule) => ({
+      rule,
+      daysUntil: Math.ceil((rule.nextDueDateMillis - todayStart) / 86_400_000),
+    }))
+    .filter((item) => item.daysUntil <= 7)
+    .sort((a, b) => a.daysUntil - b.daysUntil);
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const thisMonthExpense = transactions
+    .filter((tx) => tx.type === 'EXPENSE' && tx.timestampMillis >= monthStart)
+    .reduce((acc, tx) => acc + tx.amountCentavos, 0);
+
+  const monthByCat = new Map<number, number>();
+  transactions.forEach((tx) => {
+    if (tx.type === 'EXPENSE' && tx.categoryId && tx.timestampMillis >= monthStart) {
+      monthByCat.set(tx.categoryId, (monthByCat.get(tx.categoryId) ?? 0) + tx.amountCentavos);
+    }
+  });
+
+  const guideAlerts: { id: string; title: string; detail: string; isOver: boolean }[] = [];
+  if (payCycleConfig.monthlyBudgetCentavos > 0) {
+    const pct = Math.round((thisMonthExpense / payCycleConfig.monthlyBudgetCentavos) * 100);
+    if (pct >= 80) {
+      guideAlerts.push({
+        id: 'monthly-guide',
+        title: pct > 100 ? 'Monthly Spending Guide exceeded' : 'Nearing Monthly Spending Guide',
+        detail: `${CurrencyFormatter.formatPesoCompact(thisMonthExpense)} of ${CurrencyFormatter.formatPesoCompact(payCycleConfig.monthlyBudgetCentavos)} (${pct}%)`,
+        isOver: pct > 100,
+      });
+    }
+  }
+
+  const categoryLimits = payCycleConfig.categoryLimitsCentavos ?? {};
+  Object.entries(categoryLimits).forEach(([catIdStr, limitCentavos]) => {
+    if (!limitCentavos || limitCentavos <= 0) return;
+    const catId = Number(catIdStr);
+    const spent = monthByCat.get(catId) ?? 0;
+    const pct = Math.round((spent / limitCentavos) * 100);
+    if (pct >= 80) {
+      const catName = categories.find((c) => c.id === catId)?.name ?? 'Category';
+      guideAlerts.push({
+        id: `cat-${catId}`,
+        title: pct > 100 ? `${catName} soft cap exceeded` : `${catName} nearing soft cap`,
+        detail: `${CurrencyFormatter.formatPesoCompact(spent)} of ${CurrencyFormatter.formatPesoCompact(limitCentavos)} (${pct}%)`,
+        isOver: pct > 100,
+      });
+    }
+  });
+
+  const activeGoal = goals.find((g) => !g.isCompleted);
+  const goalPct = activeGoal
+    ? Math.min(
+        100,
+        Math.round(
+          (activeGoal.currentSavedCentavos / Math.max(1, activeGoal.targetAmountCentavos)) * 100,
+        ),
+      )
+    : null;
+
+  return (
+    <ModalContainer open={open} onClose={onDismiss} title="">
+      <div className="space-y-4">
+        {/* Poko Inbox Header */}
+        <div
+          className={`rounded-[22px] border px-4 py-3 flex items-center justify-between gap-3 ${
+            isLanternNight
+              ? 'bg-gradient-to-r from-[#1F1910] via-[#1B1D21] to-[#131C26] border-[#4A3C22]/85'
+              : 'bg-gradient-to-r from-[#EDF7EA] via-[#F4FBF1] to-[#E7F4F2] border-[#CFE4C9]'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <GhibliSpiritMascot
+              isLanternNight={isLanternNight}
+              mood={isLanternNight ? 'COZY_NIGHT' : 'HAPPY'}
+              size={38}
+            />
+            <div className="min-w-0">
+              <div className="font-display text-base font-medium text-[var(--ink)]">
+                Sanctuary Reminders
+              </div>
+              <div className="text-[11px] text-[var(--muted-ink)]">
+                Bills due, spending caps &amp; daily check-in
+              </div>
+            </div>
+          </div>
+          {hasUnread && (
+            <button
+              type="button"
+              onClick={onMarkAllRead}
+              className="shrink-0 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1 text-[11px] font-bold cursor-pointer hover:brightness-95"
+            >
+              Mark Read
+            </button>
+          )}
+        </div>
+
+        {/* Upcoming & Overdue Bills */}
+        <div className="rounded-[22px] bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/60 p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+              <ReceiptText size={14} className="text-[var(--primary)]" />
+              Upcoming Bills (Next 7d)
+            </span>
+            <span className="text-[11px] font-bold text-[var(--muted-ink)]">
+              {upcomingBills.length} item{upcomingBills.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          {upcomingBills.length === 0 ? (
+            <p className="text-xs text-[var(--muted-ink)] py-1">
+              Clear skies — no bills due in the next 7 days.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {upcomingBills.map(({ rule, daysUntil }) => {
+                const timing =
+                  daysUntil < 0
+                    ? 'Overdue'
+                    : daysUntil === 0
+                      ? 'Due Today'
+                      : daysUntil === 1
+                        ? 'Tomorrow'
+                        : `In ${daysUntil}d`;
+                return (
+                  <div
+                    key={rule.id}
+                    className="rounded-2xl bg-[var(--surface-card)] border border-[var(--outline-variant)]/65 px-3 py-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-[var(--ink)] truncate">
+                          {rule.title}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            daysUntil <= 0
+                              ? 'bg-[var(--error-container)] text-[var(--on-error-container)]'
+                              : 'bg-[var(--tertiary-container)] text-[var(--on-tertiary-container)]'
+                          }`}
+                        >
+                          {timing}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--muted-ink)] tabular-nums mt-0.5">
+                        {rule.isVariableAmount && rule.amountCentavos === 0
+                          ? 'Variable'
+                          : CurrencyFormatter.formatPeso(rule.amountCentavos)}{' '}
+                        • {PayCycleCalculator.formatShortDate(rule.nextDueDateMillis)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDismiss();
+                        onPayBill(rule);
+                      }}
+                      className="h-8 px-3 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[11px] font-bold shrink-0 cursor-pointer hover:brightness-95"
+                    >
+                      Pay
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Spending Guide Alerts */}
+        {guideAlerts.length > 0 && (
+          <div className="rounded-[22px] bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/60 p-3.5 space-y-2">
+            <div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+              <AlertTriangle size={14} className="text-[var(--tertiary)]" />
+              Spending Guide Watch
+            </div>
+            {guideAlerts.map((alert) => (
+              <div
+                key={alert.id}
+                className={`rounded-2xl px-3 py-2 border text-xs ${
+                  alert.isOver
+                    ? 'bg-[var(--error-container)]/45 border-[var(--error)]/30 text-[var(--ink)]'
+                    : 'bg-[var(--tertiary-container)]/45 border-[var(--tertiary)]/30 text-[var(--ink)]'
+                }`}
+              >
+                <div className="font-bold">{alert.title}</div>
+                <div className="text-[11px] text-[var(--muted-ink)] tabular-nums mt-0.5">
+                  {alert.detail}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Daily Check-In Snapshot */}
+        <div className="rounded-[22px] bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/60 p-3.5 space-y-2">
+          <div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <Bell size={14} className="text-[var(--primary)]" />
+            Today&apos;s Calm Check-In
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-xl bg-[var(--surface-card)] px-3 py-2 border border-[var(--outline-variant)]/50">
+              <div className="text-[10px] text-[var(--muted-ink)]">Spent Today</div>
+              <div className="font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {CurrencyFormatter.formatPeso(spentTodayCentavos)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[var(--surface-card)] px-3 py-2 border border-[var(--outline-variant)]/50">
+              <div className="text-[10px] text-[var(--muted-ink)]">Total Balance</div>
+              <div className="font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                {CurrencyFormatter.formatPesoCompact(totalLiquidBalanceCentavos)}
+              </div>
+            </div>
+          </div>
+          {activeGoal && goalPct !== null && (
+            <div className="text-[11px] text-[var(--muted-ink)] pt-0.5">
+              Savings Garden: <strong className="text-[var(--ink)]">{activeGoal.name}</strong> is{' '}
+              <strong className="text-[var(--primary)]">{goalPct}%</strong> grown.
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="w-full h-11 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm cursor-pointer hover:brightness-95 transition"
+        >
+          Close
+        </button>
+      </div>
     </ModalContainer>
   );
 };

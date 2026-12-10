@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Archive,
   Calendar,
@@ -20,7 +21,9 @@ import {
   GoalSplitAllocation,
   LedgerTransaction,
   PastelColorKey,
+  RecurringRule,
   SavingsGoal,
+  TRANSACTION_TYPE_LABELS,
   TransactionType,
   toPastelSwatch,
 } from '../types/models';
@@ -90,84 +93,100 @@ export const CozyCalendarPicker: React.FC<{
     onClose();
   };
 
-  return (
-    <div className="mt-2.5 rounded-[22px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-3.5 shadow-md space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={goPrevMonth}
-          aria-label="Previous month"
-          className="w-8 h-8 rounded-full bg-[var(--surface-warm)]/75 flex items-center justify-center text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer transition"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <div className="font-display text-sm font-semibold text-[var(--ink)]">{monthLabel}</div>
-        <button
-          type="button"
-          onClick={goNextMonth}
-          aria-label="Next month"
-          className="w-8 h-8 rounded-full bg-[var(--surface-warm)]/75 flex items-center justify-center text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer transition"
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
+  const calendarCard = (
+    <div
+      className="fixed inset-0 z-[80] bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Choose date"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[340px] rounded-[28px] bg-[var(--surface-card)] border border-[var(--outline-variant)] p-4 shadow-2xl space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={goPrevMonth}
+            aria-label="Previous month"
+            className="w-9 h-9 rounded-full bg-[var(--surface-warm)]/75 flex items-center justify-center text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer transition"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <div className="font-display text-base font-semibold text-[var(--ink)]">{monthLabel}</div>
+          <button
+            type="button"
+            onClick={goNextMonth}
+            aria-label="Next month"
+            className="w-9 h-9 rounded-full bg-[var(--surface-warm)]/75 flex items-center justify-center text-[var(--ink)] hover:bg-[var(--primary-container)] cursor-pointer transition"
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center">
-        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd) => (
-          <div key={wd} className="text-[10px] font-bold text-[var(--muted-ink)] py-1">
-            {wd}
-          </div>
-        ))}
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd) => (
+            <div key={wd} className="text-[11px] font-bold text-[var(--muted-ink)] py-1">
+              {wd}
+            </div>
+          ))}
 
-        {Array.from({ length: firstDayDow }).map((_, i) => (
-          <div key={`pad-${i}`} />
-        ))}
+          {Array.from({ length: firstDayDow }).map((_, i) => (
+            <div key={`pad-${i}`} />
+          ))}
 
-        {Array.from({ length: daysInMonth }).map((_, idx) => {
-          const day = idx + 1;
-          const isSelected = viewYear === selY && viewMonth === selM && day === selD;
-          const isCurrentToday = viewYear === todayY && viewMonth === todayM && day === todayD;
+          {Array.from({ length: daysInMonth }).map((_, idx) => {
+            const day = idx + 1;
+            const isSelected = viewYear === selY && viewMonth === selM && day === selD;
+            const isCurrentToday = viewYear === todayY && viewMonth === todayM && day === todayD;
 
-          return (
-            <button
-              key={day}
-              type="button"
-              onClick={() => pickDay(day)}
-              className={`h-8 rounded-xl text-xs font-bold tabular-nums cursor-pointer transition flex items-center justify-center ${
-                isSelected
-                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                  : isCurrentToday
-                    ? 'bg-[var(--primary-container)]/65 text-[var(--on-primary-container)] ring-1 ring-[var(--primary)]/50'
-                    : 'text-[var(--ink)] hover:bg-[var(--surface-warm)]'
-              }`}
-            >
-              {day}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => pickDay(day)}
+                className={`h-10 rounded-xl text-xs font-bold tabular-nums cursor-pointer transition flex items-center justify-center ${
+                  isSelected
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                    : isCurrentToday
+                      ? 'bg-[var(--primary-container)]/65 text-[var(--on-primary-container)] ring-1 ring-[var(--primary)]/50'
+                      : 'text-[var(--ink)] hover:bg-[var(--surface-warm)]'
+                }`}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="flex items-center justify-between pt-1 border-t border-[var(--outline-variant)]/40">
-        <button
-          type="button"
-          onClick={() => {
-            onSelectDate(Date.now());
-            onClose();
-          }}
-          className="text-xs font-bold text-[var(--primary)] px-2 py-1 rounded-lg hover:bg-[var(--primary-container)]/40 cursor-pointer"
-        >
-          Jump to Today
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-xs font-semibold text-[var(--muted-ink)] px-2 py-1 rounded-lg hover:bg-[var(--surface-warm)] cursor-pointer"
-        >
-          Close
-        </button>
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--outline-variant)]/40">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectDate(Date.now());
+              onClose();
+            }}
+            className="text-xs font-bold text-[var(--primary)] px-3 py-1.5 rounded-full hover:bg-[var(--primary-container)]/40 cursor-pointer"
+          >
+            Jump to Today
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs font-semibold text-[var(--muted-ink)] px-3 py-1.5 rounded-full hover:bg-[var(--surface-warm)] cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(calendarCard, document.body);
+  }
+  return calendarCard;
 };
 
 const MiniWalletChip: React.FC<{
@@ -740,6 +759,221 @@ export const TransactionEntrySheet: React.FC<{
           </button>
         )}
       </form>
+    </ModalContainer>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Read-Only Log Detail Sheet
+// ---------------------------------------------------------------------------
+
+export const TransactionDetailSheet: React.FC<{
+  open: boolean;
+  transaction: LedgerTransaction | null;
+  cards: BankCard[];
+  categories: Category[];
+  goals: SavingsGoal[];
+  recurringRules: RecurringRule[];
+  onDismiss: () => void;
+  onDelete?: (txId: number) => void;
+}> = ({ open, transaction, cards, categories, goals, recurringRules, onDismiss, onDelete }) => {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [open, transaction?.id]);
+
+  if (!transaction) return null;
+
+  const fromCard = cards.find((c) => c.id === transaction.cardId);
+  const toCard = transaction.toCardId ? cards.find((c) => c.id === transaction.toCardId) : undefined;
+  const category = transaction.categoryId
+    ? categories.find((c) => c.id === transaction.categoryId)
+    : undefined;
+  const goal = transaction.goalId ? goals.find((g) => g.id === transaction.goalId) : undefined;
+  const recurringRule = transaction.recurringRuleId
+    ? recurringRules.find((r) => r.id === transaction.recurringRuleId)
+    : undefined;
+
+  const isGoal = transaction.type === 'GOAL_CONTRIBUTION';
+  const isTransfer = transaction.type === 'TRANSFER';
+  const isIncome = transaction.type === 'INCOME';
+
+  const swatch = toPastelSwatch(
+    goal?.pastelColorKey ??
+      recurringRule?.pastelColorKey ??
+      category?.pastelColorKey ??
+      fromCard?.pastelColorKey ??
+      'SAGE_MIST',
+  );
+
+  const title = isTransfer
+    ? `${fromCard?.name ?? 'Wallet'} → ${toCard?.name ?? 'Wallet'}`
+    : isGoal
+      ? goal?.name ?? 'Savings Goal'
+      : recurringRule?.title ?? category?.name ?? TRANSACTION_TYPE_LABELS[transaction.type];
+
+  const signPrefix = isIncome ? '+' : isTransfer ? '' : '-';
+  const fullTime = new Date(transaction.timestampMillis).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+  return (
+    <ModalContainer open={open} onClose={onDismiss} title="">
+      <div className="space-y-4">
+        {/* Header Card */}
+        <div
+          className="rounded-[22px] border border-black/5 px-4 py-4 flex items-center justify-between gap-3"
+          style={{ backgroundColor: swatch.pillBg }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl bg-white/60 dark:bg-black/20 flex items-center justify-center shrink-0"
+              style={{ color: swatch.pillInk }}
+            >
+              <IconBadgeGlyph
+                iconKey={
+                  isTransfer
+                    ? 'TRANSFER'
+                    : isGoal
+                      ? 'SAVINGS'
+                      : category?.iconKey ?? (isIncome ? 'WALLET' : 'SHOPPING')
+                }
+                size={20}
+              />
+            </span>
+            <div className="min-w-0">
+              <div
+                className="text-[11px] font-bold uppercase tracking-wide opacity-80"
+                style={{ color: swatch.pillInk }}
+              >
+                {TRANSACTION_TYPE_LABELS[transaction.type]}
+              </div>
+              <div
+                className="font-display text-base font-semibold leading-snug break-words"
+                style={{ color: swatch.pillInk }}
+              >
+                {title}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="text-lg font-bold tabular-nums shrink-0"
+            style={{ color: swatch.pillInk }}
+          >
+            {signPrefix}
+            {CurrencyFormatter.formatPeso(transaction.amountCentavos)}
+          </div>
+        </div>
+
+        {/* Complete Log Details */}
+        <div className="rounded-[22px] bg-[var(--surface-warm)]/50 border border-[var(--outline-variant)]/60 p-4 space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--muted-ink)] font-medium">Date &amp; Time</span>
+            <span className="font-bold text-[var(--ink)] tabular-nums text-right">
+              {PayCycleCalculator.formatFullDate(transaction.timestampMillis)} • {fullTime}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--muted-ink)] font-medium">
+              {isTransfer ? 'From Wallet' : 'Wallet'}
+            </span>
+            <span className="font-bold text-[var(--ink)] text-right">
+              {fromCard?.name ?? 'Wallet'}
+            </span>
+          </div>
+
+          {isTransfer && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[var(--muted-ink)] font-medium">To Wallet</span>
+              <span className="font-bold text-[var(--ink)] text-right">
+                {toCard?.name ?? 'Wallet'}
+              </span>
+            </div>
+          )}
+
+          {category && !isTransfer && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[var(--muted-ink)] font-medium">Category</span>
+              <span className="font-bold text-[var(--ink)] text-right">{category.name}</span>
+            </div>
+          )}
+
+          {goal && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[var(--muted-ink)] font-medium">Savings Goal</span>
+              <span className="font-bold text-[var(--ink)] text-right">{goal.name}</span>
+            </div>
+          )}
+
+          {recurringRule && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[var(--muted-ink)] font-medium">Bill Envelope</span>
+              <span className="font-bold text-[var(--ink)] text-right">{recurringRule.title}</span>
+            </div>
+          )}
+
+          <div className="pt-2.5 border-t border-[var(--outline-variant)]/45 space-y-1">
+            <div className="text-[var(--muted-ink)] font-medium">Note</div>
+            <div className="text-sm text-[var(--ink)] leading-relaxed break-words">
+              {transaction.note.trim() !== '' ? (
+                transaction.note
+              ) : (
+                <span className="italic text-[var(--muted-ink)]">No note added</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="w-full h-12 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-sm hover:brightness-95 transition cursor-pointer"
+        >
+          Close
+        </button>
+
+        {onDelete && (
+          confirmDelete ? (
+            <div className="rounded-2xl bg-[var(--error-container)]/45 border border-[var(--error)]/35 p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-[var(--ink)]">
+                Delete this log entry? Your wallet balance will be adjusted back.
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="flex-1 h-10 rounded-full bg-[var(--surface-card)] border border-[var(--outline-variant)] text-xs font-bold text-[var(--ink)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete(transaction.id);
+                    onDismiss();
+                  }}
+                  className="flex-1 h-10 rounded-full bg-[var(--error)] text-white text-xs font-bold cursor-pointer hover:brightness-95"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="w-full h-10 rounded-full border border-[var(--error)]/35 text-[var(--error)] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[var(--error-container)]/30 transition cursor-pointer"
+            >
+              <Trash2 size={14} />
+              <span>Void / Delete Entry</span>
+            </button>
+          )
+        )}
+      </div>
     </ModalContainer>
   );
 };

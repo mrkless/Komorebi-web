@@ -20,13 +20,23 @@ const CHAPTERS = [
     title: 'A Pouch, A Cup of Tea',
     etymology: '',
     etymologyNote: '',
-    body: 'Here on the sunlit desk, every peso in your pocket, bank card, or e-wallet rests in harmony. Log salary pay or small coffees in a single breath.',
+    body: 'Here on the sunlit desk, every peso in your pocket, bank card, or e-wallet rests in harmony. Log daily allowance, income, or small coffees in a single breath.',
     quote: '“Cash and digital wallets live peacefully side by side.”',
     image: '/images/img_empty_wallet.jpg',
     features: [],
   },
   {
-    chapterTag: 'Chapter II • The Glass Jar',
+    chapterTag: 'Chapter II • The Tied Envelopes',
+    title: 'Letters Tied with Twine',
+    etymology: '',
+    etymologyNote: '',
+    body: 'Keep rent, utilities, and subscriptions tucked in quiet order—enter exact amounts when paying, skip a cycle, or pause anytime.',
+    quote: '“Due dates stay calm when every bill has its own envelope.”',
+    image: '/images/img_bills_banner.jpg',
+    features: [],
+  },
+  {
+    chapterTag: 'Chapter III • The Glass Jar',
     title: 'Sprouts of Tomorrow',
     etymology: '',
     etymologyNote: '',
@@ -36,12 +46,22 @@ const CHAPTERS = [
     features: [],
   },
   {
-    chapterTag: 'Chapter III • Cottage Lantern',
+    chapterTag: 'Chapter IV • The Open Window',
+    title: 'Breeze Through the Window',
+    etymology: '',
+    etymologyNote: '',
+    body: 'Look out the cottage window to read your money weather, set a gentle monthly spending guide, and see where every peso flows.',
+    quote: '“Clarity feels like a morning breeze over sunlit hills.”',
+    image: '/images/img_insights_banner.jpg',
+    features: [],
+  },
+  {
+    chapterTag: 'Chapter V • Cottage Lantern',
     title: 'Choose Your Light',
     etymology: 'Cottage Lantern • Switch anytime above',
     etymologyNote: '',
     body: 'Begin in sunlit Meadow Day or unwind under the cottage lantern with warm amber fireflies in Lantern Night. Your cozy ledger awaits.',
-    quote: 'You can always change themes, replay this story, or customize pay cycles in Settings.',
+    quote: 'You can always change themes or reopen this Welcome Summary Book in Settings.',
     image: null as string | null,
     features: [],
   },
@@ -67,7 +87,7 @@ export const WelcomeScreen: React.FC<{
         background:
           'linear-gradient(160deg, var(--backdrop-from), var(--backdrop-via), var(--backdrop-to))',
       }}
-      className="relative min-h-screen w-full flex flex-col items-center justify-between px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-10 overflow-hidden"
+      className="relative min-h-screen w-full flex flex-col items-center justify-center gap-3.5 px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:py-8 overflow-hidden"
     >
       <MeadowFloatingMotes isLanternNight={isLanternNight} />
 
@@ -75,7 +95,7 @@ export const WelcomeScreen: React.FC<{
       <div className="relative z-10 w-full max-w-[430px] flex items-center justify-between">
         <div className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
           <BookOpen size={16} className="text-[var(--primary)]" />
-          <span>Komorebi Storybook</span>
+          <span>Welcome Summary Book</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -103,7 +123,7 @@ export const WelcomeScreen: React.FC<{
       </div>
 
       {/* Main Story Card */}
-      <main className="relative z-10 w-full max-w-[430px] my-auto py-4">
+      <main className="relative z-10 w-full max-w-[430px]">
         <div className="rounded-[28px] bg-[var(--surface-card)]/95 border border-[var(--outline-variant)] shadow-xl overflow-hidden">
           <div className="relative h-48 sm:h-56 w-full overflow-hidden">
             <img

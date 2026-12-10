@@ -26,6 +26,17 @@ export const CardsWalletScreen: React.FC<{
   onDepositToCardClick,
   onTransferFromCardClick,
 }) => {
+  const walletStatusBadge =
+    cards.length === 0
+      ? { icon: '🌱', label: 'Quiet Hearth' }
+      : totalLiquidBalanceCentavos === 0
+        ? { icon: '🍃', label: 'Empty Breeze' }
+        : cashBalanceCentavos > 0 && bankCardsBalanceCentavos > 0
+          ? { icon: '☀️', label: 'Sunlit Balance' }
+          : cashBalanceCentavos > bankCardsBalanceCentavos
+            ? { icon: '🌾', label: 'Warm Harvest' }
+            : { icon: '🌊', label: 'Calm Waters' };
+
   return (
     <div className="space-y-5">
       {/* Header Row */}
@@ -54,6 +65,16 @@ export const CardsWalletScreen: React.FC<{
             referrerPolicy="no-referrer"
           />
           <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/50 to-transparent" />
+          <span
+            className={`absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold shadow-sm backdrop-blur-sm border ${
+              isLanternNight
+                ? 'bg-[#2C2416]/85 border-[#5A4828]/70 text-[#FFE8A3]'
+                : 'bg-[#FFF5D6]/92 border-[#EAD89C] text-[#5B4414]'
+            }`}
+          >
+            <span>{walletStatusBadge.icon}</span>
+            <span>{walletStatusBadge.label}</span>
+          </span>
         </div>
 
         <div className="px-5 pb-5 pt-1 space-y-3">

@@ -50,15 +50,50 @@ function renderLeafSvg(
   key: number,
   kind: number,
   style: React.CSSProperties,
+  season: 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER' = 'SUMMER',
 ) {
+  if (season === 'WINTER') {
+    const size = kind % 2 === 0 ? 9 : 7;
+    return (
+      <div
+        key={key}
+        style={{
+          ...style,
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: '9999px',
+          backgroundColor: 'rgba(232, 245, 255, 0.9)',
+          boxShadow: '0 0 6px rgba(186, 224, 248, 0.85)',
+        }}
+        className="absolute will-change-transform"
+      />
+    );
+  }
+
   const fill =
-    kind === 0
-      ? 'rgba(79,147,94,0.72)'
-      : kind === 1
-        ? 'rgba(130,188,125,0.72)'
-        : kind === 2
-          ? 'rgba(218,176,82,0.68)'
-          : 'rgba(229,154,165,0.64)';
+    season === 'SPRING'
+      ? kind === 0
+        ? 'rgba(244,174,193,0.82)'
+        : kind === 1
+          ? 'rgba(251,206,218,0.84)'
+          : kind === 2
+            ? 'rgba(232,147,172,0.75)'
+            : 'rgba(147,199,145,0.62)'
+      : season === 'AUTUMN'
+        ? kind === 0
+          ? 'rgba(217,114,56,0.78)'
+          : kind === 1
+            ? 'rgba(230,162,72,0.78)'
+            : kind === 2
+              ? 'rgba(194,76,66,0.74)'
+              : 'rgba(181,132,64,0.72)'
+        : kind === 0
+          ? 'rgba(79,147,94,0.72)'
+          : kind === 1
+            ? 'rgba(130,188,125,0.72)'
+            : kind === 2
+              ? 'rgba(218,176,82,0.68)'
+              : 'rgba(229,154,165,0.64)';
 
   return (
     <svg
@@ -68,7 +103,7 @@ function renderLeafSvg(
       className="absolute will-change-transform"
     >
       <path d="M2,7 Q12,1 22,7 Q12,13 2,7 Z" fill={fill} />
-      {kind !== 3 && (
+      {kind !== 3 && season !== 'SPRING' && (
         <path
           d="M3,7 L20,7"
           stroke="rgba(255,253,246,0.72)"
@@ -83,8 +118,9 @@ function renderLeafSvg(
 export const MeadowFloatingMotes: React.FC<{
   isLanternNight: boolean;
   variant?: 'banner' | 'fullscreen';
+  season?: 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER';
   className?: string;
-}> = ({ isLanternNight, variant = 'banner', className = '' }) => {
+}> = ({ isLanternNight, variant = 'banner', season = 'SUMMER', className = '' }) => {
   if (variant === 'fullscreen') {
     return (
       <div
@@ -124,14 +160,19 @@ export const MeadowFloatingMotes: React.FC<{
               </div>
             ))
           : FULLSCREEN_LEAVES.map((l, idx) =>
-              renderLeafSvg(idx, l.kind, {
-                left: `${l.x}%`,
-                top: 0,
-                width: `${15 * l.scale}px`,
-                height: `${9.5 * l.scale}px`,
-                '--drift-x': `${l.drift}px`,
-                animation: `leaf-fall-sway ${l.dur}s linear ${l.delay}s infinite`,
-              } as React.CSSProperties),
+              renderLeafSvg(
+                idx,
+                l.kind,
+                {
+                  left: `${l.x}%`,
+                  top: 0,
+                  width: `${15 * l.scale}px`,
+                  height: `${9.5 * l.scale}px`,
+                  '--drift-x': `${l.drift}px`,
+                  animation: `leaf-fall-sway ${l.dur}s linear ${l.delay}s infinite`,
+                } as React.CSSProperties,
+                season,
+              ),
             )}
       </div>
     );
@@ -173,13 +214,18 @@ export const MeadowFloatingMotes: React.FC<{
             </div>
           </div>
         ) : (
-          renderLeafSvg(idx, idx % 4, {
-            left: `${m.x}%`,
-            top: `${m.y}%`,
-            width: `${14 * m.scale}px`,
-            height: `${9 * m.scale}px`,
-            animation: `mote-drift-day ${6.2 + (idx % 3) * 1.4}s ease-in-out ${m.delay}s infinite alternate`,
-          })
+          renderLeafSvg(
+            idx,
+            idx % 4,
+            {
+              left: `${m.x}%`,
+              top: `${m.y}%`,
+              width: `${14 * m.scale}px`,
+              height: `${9 * m.scale}px`,
+              animation: `mote-drift-day ${6.2 + (idx % 3) * 1.4}s ease-in-out ${m.delay}s infinite alternate`,
+            },
+            season,
+          )
         ),
       )}
     </div>

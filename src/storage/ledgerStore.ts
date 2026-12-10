@@ -581,6 +581,53 @@ export const LedgerOperations = {
     };
   },
 
+  harvestGoal(
+    state: PersistedLedgerData,
+    goalId: number,
+    cardId: number,
+    note = '',
+    timestampMillis = Date.now(),
+  ): { nextState: PersistedLedgerData; harvested: number } {
+    const goal = state.goals.find((g) => g.id === goalId);
+    if (!goal || goal.currentSavedCentavos <= 0) {
+      return { nextState: state, harvested: 0 };
+    }
+    const actual = goal.currentSavedCentavos;
+    const id = state.nextId;
+    const tx: LedgerTransaction = {
+      id,
+      type: 'INCOME',
+      amountCentavos: actual,
+      cardId,
+      goalId,
+      note: note.trim() || `Harvested "${goal.name}"`,
+      timestampMillis,
+      isPaycheck: false,
+    };
+    return {
+      nextState: {
+        ...state,
+        nextId: id + 1,
+        cards: adjustCardBalance(state.cards, cardId, actual),
+        goals: state.goals.map((g) =>
+          g.id === goalId
+            ? {
+                ...g,
+                currentSavedCentavos: 0,
+                isCompleted: true,
+                isHarvested: true,
+                harvestedCentavos: (g.harvestedCentavos ?? 0) + actual,
+              }
+            : g,
+        ),
+        transactions: [tx, ...state.transactions].sort(
+          (a, b) => b.timestampMillis - a.timestampMillis,
+        ),
+      },
+      harvested: actual,
+    };
+  },
+
   saveRecurringRule(
     state: PersistedLedgerData,
     rule: Omit<RecurringRule, 'id'> & { id?: number },

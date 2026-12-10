@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   BarChart3,
+  Bell,
   CreditCard,
   Home,
   Leaf,
@@ -18,7 +19,7 @@ import {
   SavingsGoal,
   TransactionType,
 } from './types/models';
-import { PayCycleCalculator } from './domain/payCycleCalculator';
+import { PayCycleCalculator, resolveActiveSeason } from './domain/payCycleCalculator';
 import { useBudgetStore } from './state/useBudgetStore';
 import {
   KomorebiCelebrationBurst,
@@ -29,12 +30,14 @@ import {
 } from './components/GhibliMotion';
 import {
   BankCardEditorSheet,
+  TransactionDetailSheet,
   TransactionEntrySheet,
 } from './components/TransactionAndCardSheets';
 import {
   CategoryEditorDialog,
   CategoryManagerSheet,
   GoalContributionDialog,
+  NotificationInboxSheet,
   PayBillSheet,
   PayCycleSettingsSheet,
   RecurringRuleEditorSheet,
@@ -79,6 +82,7 @@ export default function App() {
   const [txInitialCardId, setTxInitialCardId] = useState<number | null>(null);
   const [txLockToCard, setTxLockToCard] = useState(false);
   const [editingTx, setEditingTx] = useState<LedgerTransaction | null>(null);
+  const [viewingTx, setViewingTx] = useState<LedgerTransaction | null>(null);
 
   const [cardSheetOpen, setCardSheetOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<BankCard | null>(null);
@@ -102,6 +106,36 @@ export default function App() {
   const [payingRule, setPayingRule] = useState<RecurringRule | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [inboxReadDate, setInboxReadDate] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.localStorage.getItem('komorebi_inbox_read_date') ?? '' : '',
+  );
+
+  const activeSeason = resolveActiveSeason(uiState.payCycleConfig.seasonTheme);
+
+  const todayDateKey = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
+  const todayStart = PayCycleCalculator.startOfDay(Date.now());
+  const dueSoonBillsCount = uiState.recurringRules.filter((r) => {
+    if (!r.isActive || r.type !== 'EXPENSE') return false;
+    const days = Math.ceil((r.nextDueDateMillis - todayStart) / 86_400_000);
+    return days <= 7;
+  }).length;
+  const hasMonthlyAlert =
+    uiState.payCycleConfig.monthlyBudgetCentavos > 0 &&
+    uiState.thisMonthExpenseCentavos >= uiState.payCycleConfig.monthlyBudgetCentavos * 0.8;
+  const hasInboxAlerts = dueSoonBillsCount > 0 || hasMonthlyAlert;
+  const hasUnreadInbox = hasInboxAlerts && inboxReadDate !== todayDateKey;
+
+  const markInboxRead = () => {
+    setInboxReadDate(todayDateKey);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('komorebi_inbox_read_date', todayDateKey);
+    }
+  };
 
   const openTransactionSheet = (
     mode: TransactionType,
@@ -164,6 +198,7 @@ export default function App() {
       <MeadowFloatingMotes
         isLanternNight={isLanternNight}
         variant="fullscreen"
+        season={activeSeason}
         className={`fixed inset-0 z-40 pointer-events-none ${isLanternNight ? 'opacity-85' : 'opacity-75'}`}
       />
 
@@ -229,14 +264,30 @@ export default function App() {
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="w-full h-11 px-3.5 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)] text-xs font-bold text-[var(--ink)] flex items-center gap-2.5 hover:border-[var(--primary)] transition cursor-pointer"
-          >
-            <Settings size={16} className="text-[var(--muted-ink)]" />
-            <span>Sanctuary Settings</span>
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setInboxOpen(true);
+                markInboxRead();
+              }}
+              className="relative flex-1 h-11 px-3 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)] text-xs font-bold text-[var(--ink)] flex items-center justify-center gap-1.5 hover:border-[var(--primary)] transition cursor-pointer"
+            >
+              <Bell size={15} className="text-[var(--muted-ink)]" />
+              <span>Inbox</span>
+              {hasUnreadInbox && (
+                <span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="flex-1 h-11 px-3 rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-card)] text-xs font-bold text-[var(--ink)] flex items-center justify-center gap-1.5 hover:border-[var(--primary)] transition cursor-pointer"
+            >
+              <Settings size={15} className="text-[var(--muted-ink)]" />
+              <span>Settings</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -264,6 +315,20 @@ export default function App() {
               </div>
               <button
                 type="button"
+                onClick={() => {
+                  setInboxOpen(true);
+                  markInboxRead();
+                }}
+                aria-label="Open Sanctuary Reminders"
+                className="relative w-11 h-11 rounded-full bg-[var(--surface-card)]/95 border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] shadow-xs hover:border-[var(--primary)] transition cursor-pointer"
+              >
+                <Bell size={18} />
+                {hasUnreadInbox && (
+                  <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--surface-card)]" />
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setSettingsOpen(true)}
                 aria-label="Open Sanctuary Settings"
                 className="w-11 h-11 rounded-full bg-[var(--surface-card)]/95 border border-[var(--outline-variant)] flex items-center justify-center text-[var(--ink)] shadow-xs hover:border-[var(--primary)] transition cursor-pointer"
@@ -283,14 +348,25 @@ export default function App() {
               onAddIncomeClick={() => openTransactionSheet('INCOME')}
               onAddExpenseClick={() => openTransactionSheet('EXPENSE')}
               onTransferClick={() => openTransactionSheet('TRANSFER')}
-              onNavigateToBills={() => setActiveTab('BILLS')}
+              onNavigateToBills={() => {
+                setEditingRule(null);
+                setRulePreset(null);
+                setRuleEditorOpen(true);
+              }}
               onGoalClick={() => setActiveTab('SANCTUARY')}
               onAddGoalClick={() => {
                 setEditingGoal(null);
                 setGoalEditorOpen(true);
               }}
-              onTransactionClick={(tx) => openTransactionSheet(tx.type, tx.cardId, tx)}
-              onConfirmPendingRule={store.postRecurringNow}
+              onTransactionClick={(tx) => setViewingTx(tx)}
+              onConfirmPendingRule={(ruleId) => {
+                const target = uiState.recurringRules.find((r) => r.id === ruleId);
+                if (target && target.type === 'EXPENSE') {
+                  setPayingRule(target);
+                } else {
+                  store.postRecurringNow(ruleId);
+                }
+              }}
               onSkipPendingRule={store.skipRecurringCycle}
               onSearchChange={store.setSearchQuery}
               onTypeFilterChange={store.setTypeFilter}
@@ -346,7 +422,7 @@ export default function App() {
                 if (target) setPayingRule(target);
               }}
               onSkipRule={store.skipRecurringCycle}
-              onTransactionClick={(tx) => openTransactionSheet(tx.type, tx.cardId, tx)}
+              onTransactionClick={(tx) => setViewingTx(tx)}
             />
           )}
 
@@ -365,6 +441,7 @@ export default function App() {
                 setGoalEditorOpen(true);
               }}
               onContributeGoalClick={(goal) => setContribGoal(goal)}
+              onHarvestGoal={store.harvestGoal}
             />
           )}
 
@@ -375,6 +452,7 @@ export default function App() {
               onSelectPeriod={store.setAnalyticsPeriod}
               onSelectCard={store.setAnalyticsCardId}
               onSetMonthlyBudget={store.setMonthlyBudgetCentavos}
+              onSetCategoryLimit={store.setCategoryLimitCentavos}
             />
           )}
         </main>
@@ -557,6 +635,33 @@ export default function App() {
         onSendTestNotification={store.sendTestNotification}
         onClearLedgerRecords={store.clearLedgerRecords}
         onResetAllSanctuaryData={store.resetAllSanctuaryData}
+      />
+
+      <TransactionDetailSheet
+        open={viewingTx !== null}
+        transaction={viewingTx}
+        cards={uiState.cards}
+        categories={uiState.categories}
+        goals={uiState.goals}
+        recurringRules={uiState.recurringRules}
+        onDismiss={() => setViewingTx(null)}
+        onDelete={store.deleteTransaction}
+      />
+
+      <NotificationInboxSheet
+        open={inboxOpen}
+        isLanternNight={isLanternNight}
+        hasUnread={hasUnreadInbox}
+        recurringRules={uiState.recurringRules}
+        transactions={uiState.transactions}
+        goals={uiState.goals}
+        categories={uiState.categories}
+        payCycleConfig={uiState.payCycleConfig}
+        spentTodayCentavos={uiState.spentTodayCentavos}
+        totalLiquidBalanceCentavos={uiState.totalLiquidBalanceCentavos}
+        onDismiss={() => setInboxOpen(false)}
+        onPayBill={(rule) => setPayingRule(rule)}
+        onMarkAllRead={markInboxRead}
       />
 
       {/* Offline Indicator, Celebration Burst & Poko Toast */}

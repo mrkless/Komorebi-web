@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Droplet, Pencil, Plus, Sprout } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Award, Check, Droplet, Landmark, Pencil, Plus, Smartphone, Sprout, Wallet } from 'lucide-react';
 import {
   BankCard,
   PLANT_TYPE_LABELS,
@@ -12,6 +12,7 @@ import {
   PlantPotIllustration,
   getPlantGrowthStage,
 } from '../components/GhibliMotion';
+import { ModalContainer } from '../components/ModalContainer';
 
 export const SanctuaryScreen: React.FC<{
   goals: SavingsGoal[];
@@ -21,15 +22,21 @@ export const SanctuaryScreen: React.FC<{
   onAddGoalClick: () => void;
   onEditGoalClick: (goal: SavingsGoal) => void;
   onContributeGoalClick: (goal: SavingsGoal) => void;
+  onHarvestGoal?: (goalId: number, cardId: number, note: string) => void;
 }> = ({
   goals,
-  cards: _cards,
+  cards,
   isLanternNight,
   wateringGoalId = null,
   onAddGoalClick,
   onEditGoalClick,
   onContributeGoalClick,
+  onHarvestGoal,
 }) => {
+  const [harvestTarget, setHarvestTarget] = useState<SavingsGoal | null>(null);
+  const [harvestCardId, setHarvestCardId] = useState<number>(cards[0]?.id ?? 0);
+  const [harvestNote, setHarvestNote] = useState('');
+
   const stats = useMemo(() => {
     const totalSaved = goals.reduce((acc, g) => acc + g.currentSavedCentavos, 0);
     const fullBloomCount = goals.filter(
@@ -41,15 +48,43 @@ export const SanctuaryScreen: React.FC<{
         ? Math.round(
             goals.reduce((acc, g) => {
               const ratio =
-                g.targetAmountCentavos > 0
-                  ? Math.min(1, g.currentSavedCentavos / g.targetAmountCentavos)
-                  : 0;
+                g.isCompleted || g.isHarvested
+                  ? 1
+                  : g.targetAmountCentavos > 0
+                    ? Math.min(1, g.currentSavedCentavos / g.targetAmountCentavos)
+                    : 0;
               return acc + ratio * 100;
             }, 0) / goals.length,
           )
         : 0;
     return { totalSaved, fullBloomCount, growingCount, avgGrowthPct };
   }, [goals]);
+
+  const activeGoals = useMemo(
+    () =>
+      goals.filter(
+        (g) => !(g.isCompleted || g.currentSavedCentavos >= g.targetAmountCentavos),
+      ),
+    [goals],
+  );
+
+  const bloomedGoals = useMemo(
+    () =>
+      goals.filter(
+        (g) => g.isCompleted || g.currentSavedCentavos >= g.targetAmountCentavos,
+      ),
+    [goals],
+  );
+
+  const gardenStatusBadge = useMemo(() => {
+    if (goals.length === 0) return { icon: '🌱', label: 'Sleeping Soil' };
+    if (stats.fullBloomCount === goals.length) return { icon: '🌸', label: 'Eternal Spring' };
+    if (stats.fullBloomCount > 0) return { icon: '🌺', label: 'Sunlit Blossom' };
+    if (stats.avgGrowthPct >= 75) return { icon: '🌷', label: 'Morning Dew' };
+    if (stats.avgGrowthPct >= 30) return { icon: '🌿', label: 'Lush Canopy' };
+    if (stats.totalSaved > 0) return { icon: '💧', label: 'Soft Drizzle' };
+    return { icon: '🪴', label: 'Quiet Sprout' };
+  }, [goals.length, stats]);
 
   return (
     <div className="space-y-4">
@@ -84,6 +119,16 @@ export const SanctuaryScreen: React.FC<{
             referrerPolicy="no-referrer"
           />
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--surface-card)] via-[var(--surface-card)]/65 to-transparent" />
+          <span
+            className={`absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold shadow-sm backdrop-blur-sm border ${
+              isLanternNight
+                ? 'bg-[#2C2416]/85 border-[#5A4828]/70 text-[#FFE8A3]'
+                : 'bg-[#FFF5D6]/92 border-[#EAD89C] text-[#5B4414]'
+            }`}
+          >
+            <span>{gardenStatusBadge.icon}</span>
+            <span>{gardenStatusBadge.label}</span>
+          </span>
         </div>
 
         <div className="px-4 sm:px-5 pb-4 pt-0.5 space-y-3">
@@ -170,157 +215,387 @@ export const SanctuaryScreen: React.FC<{
           </button>
         </section>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {goals.map((goal) => {
-            const sw = toPastelSwatch(goal.pastelColorKey);
-            const progress =
-              goal.targetAmountCentavos > 0
-                ? goal.currentSavedCentavos / goal.targetAmountCentavos
-                : 0;
-            const pct = Math.min(100, Math.round(progress * 100));
-            const remaining = Math.max(0, goal.targetAmountCentavos - goal.currentSavedCentavos);
-            const stageInfo = getPlantGrowthStage(progress);
-            const isWatering = wateringGoalId === goal.id;
-
-            const plantLabel = PLANT_TYPE_LABELS[goal.plantType ?? 'SUNFLOWER'];
-
-            return (
-              <div
-                key={goal.id}
-                onClick={() => onEditGoalClick(goal)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onEditGoalClick(goal);
-                  }
-                }}
-                className="relative overflow-hidden rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 p-4 space-y-3 hover:border-[var(--primary)] transition cursor-pointer shadow-[0_6px_20px_-10px_rgba(34,44,34,0.12)]"
+        <div className="space-y-5">
+          {activeGoals.length === 0 ? (
+            <section className="rounded-[24px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 px-5 py-6 text-center space-y-2.5 shadow-xs">
+              <div className="font-display text-base font-medium text-[var(--ink)]">
+                Every planted goal has reached full bloom!
+              </div>
+              <p className="text-xs text-[var(--muted-ink)]">
+                Plant a new dream whenever you&apos;re ready to grow the next one.
+              </p>
+              <button
+                type="button"
+                onClick={onAddGoalClick}
+                className="h-9 px-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:brightness-95 transition"
               >
-                {/* Subtle pastel ambient wash */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full opacity-25 dark:opacity-15"
-                  style={{
-                    background: `radial-gradient(circle, ${sw.gradientEnd}, transparent 72%)`,
-                  }}
-                />
+                <Sprout size={14} />
+                <span>Plant New Goal</span>
+              </button>
+            </section>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {activeGoals.map((goal) => {
+                const sw = toPastelSwatch(goal.pastelColorKey);
+                const progress =
+                  goal.targetAmountCentavos > 0
+                    ? goal.currentSavedCentavos / goal.targetAmountCentavos
+                    : 0;
+                const pct = Math.min(100, Math.round(progress * 100));
+                const remaining = Math.max(0, goal.targetAmountCentavos - goal.currentSavedCentavos);
+                const stageInfo = getPlantGrowthStage(progress);
+                const isWatering = wateringGoalId === goal.id;
 
-                <div className="relative z-10 flex items-start gap-3.5">
-                  {/* Sunlit Terrarium Plant Window */}
-                  <div className="relative w-[86px] h-[98px] rounded-2xl border border-[var(--outline-variant)]/55 bg-gradient-to-b from-[#E9F5FA] via-[#F5FAEE] to-[#E4F0DF] dark:from-[#1B2B33] dark:via-[#222B23] dark:to-[#1C271E] flex flex-col items-center justify-center shrink-0 overflow-hidden shadow-inner">
-                    {/* Soft sun glow */}
+                const plantLabel = PLANT_TYPE_LABELS[goal.plantType ?? 'SUNFLOWER'];
+
+                return (
+                  <div
+                    key={goal.id}
+                    onClick={() => onEditGoalClick(goal)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onEditGoalClick(goal);
+                      }
+                    }}
+                    className="relative overflow-hidden rounded-[26px] bg-[var(--surface-card)] border border-[var(--outline-variant)]/75 p-4 space-y-3 hover:border-[var(--primary)] transition cursor-pointer shadow-[0_6px_20px_-10px_rgba(34,44,34,0.12)]"
+                  >
+                    {/* Subtle pastel ambient wash */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-3 -left-3 w-12 h-12 rounded-full"
+                      className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full opacity-25 dark:opacity-15"
                       style={{
-                        background: isLanternNight
-                          ? 'radial-gradient(circle, rgba(245,186,98,0.28), transparent 70%)'
-                          : 'radial-gradient(circle, rgba(255,244,185,0.85), transparent 70%)',
+                        background: `radial-gradient(circle, ${sw.gradientEnd}, transparent 72%)`,
                       }}
                     />
-                    {/* Gentle grassy mound */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -bottom-3 inset-x-0 h-7 rounded-t-[100%] bg-[#CFE4C6]/70 dark:bg-[#2B3D2D]/70"
-                    />
-                    <div className="relative z-10 -mt-1">
-                      <PlantPotIllustration
-                        plantType={goal.plantType ?? 'SUNFLOWER'}
-                        progress={progress}
-                        size={68}
-                        isWatering={isWatering}
-                      />
-                    </div>
-                    <span className="relative z-10 text-[9px] font-bold tracking-wide text-[var(--muted-ink)] -mt-1">
-                      {plantLabel.split(' ')[0]}
-                    </span>
-                  </div>
 
-                  {/* Goal Details */}
-                  <div className="flex-1 min-w-0 space-y-1.5 pt-0.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-display text-[17px] font-medium text-[var(--ink)] truncate leading-snug">
-                        {goal.name}
-                      </span>
-                      <span
-                        className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 tabular-nums border border-black/5"
-                        style={{
-                          backgroundColor: isLanternNight ? 'var(--primary-container)' : sw.pillBg,
-                          color: isLanternNight ? 'var(--on-primary-container)' : sw.pillInk,
-                        }}
-                      >
-                        {stageInfo.label} • {pct}%
-                      </span>
-                    </div>
-
-                    <div className="flex items-baseline justify-between gap-2 tabular-nums">
-                      <div>
-                        <span className="text-sm font-bold text-[var(--primary)]">
-                          {CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)}
-                        </span>{' '}
-                        <span className="text-xs font-medium text-[var(--muted-ink)]">
-                          / {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
+                    <div className="relative z-10 flex items-start gap-3.5">
+                      {/* Sunlit Terrarium Plant Window */}
+                      <div className="relative w-[86px] h-[98px] rounded-2xl border border-[var(--outline-variant)]/55 bg-gradient-to-b from-[#E9F5FA] via-[#F5FAEE] to-[#E4F0DF] dark:from-[#1B2B33] dark:via-[#222B23] dark:to-[#1C271E] flex flex-col items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                        {/* Soft sun glow */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-3 -left-3 w-12 h-12 rounded-full"
+                          style={{
+                            background: isLanternNight
+                              ? 'radial-gradient(circle, rgba(245,186,98,0.28), transparent 70%)'
+                              : 'radial-gradient(circle, rgba(255,244,185,0.85), transparent 70%)',
+                          }}
+                        />
+                        {/* Gentle grassy mound */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -bottom-3 inset-x-0 h-7 rounded-t-[100%] bg-[#CFE4C6]/70 dark:bg-[#2B3D2D]/70"
+                        />
+                        <div className="relative z-10 -mt-1">
+                          <PlantPotIllustration
+                            plantType={goal.plantType ?? 'SUNFLOWER'}
+                            progress={progress}
+                            size={68}
+                            isWatering={isWatering}
+                          />
+                        </div>
+                        <span className="relative z-10 text-[9px] font-bold tracking-wide text-[var(--muted-ink)] -mt-1">
+                          {plantLabel.split(' ')[0]}
                         </span>
                       </div>
-                      {goal.monthlyTargetCentavos > 0 && (
-                        <span className="text-[10px] font-semibold text-[var(--muted-ink)] shrink-0">
-                          {CurrencyFormatter.formatPesoCompact(goal.monthlyTargetCentavos)}/mo
-                        </span>
-                      )}
+
+                      {/* Goal Details */}
+                      <div className="flex-1 min-w-0 space-y-1.5 pt-0.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-display text-[17px] font-medium text-[var(--ink)] truncate leading-snug">
+                            {goal.name}
+                          </span>
+                          <span
+                            className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 tabular-nums border border-black/5"
+                            style={{
+                              backgroundColor: isLanternNight ? 'var(--primary-container)' : sw.pillBg,
+                              color: isLanternNight ? 'var(--on-primary-container)' : sw.pillInk,
+                            }}
+                          >
+                            {stageInfo.label} • {pct}%
+                          </span>
+                        </div>
+
+                        <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                          <div>
+                            <span className="text-sm font-bold text-[var(--primary)]">
+                              {CurrencyFormatter.formatPesoCompact(goal.currentSavedCentavos)}
+                            </span>{' '}
+                            <span className="text-xs font-medium text-[var(--muted-ink)]">
+                              / {CurrencyFormatter.formatPesoCompact(goal.targetAmountCentavos)}
+                            </span>
+                          </div>
+                          {goal.monthlyTargetCentavos > 0 && (
+                            <span className="text-[10px] font-semibold text-[var(--muted-ink)] shrink-0">
+                              {CurrencyFormatter.formatPesoCompact(goal.monthlyTargetCentavos)}/mo
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Growth Progress Bar with Stage Ticks */}
+                        <div className="relative w-full h-2.5 rounded-full bg-[var(--surface-warm)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700 ease-out"
+                            style={{
+                              width: `${Math.max(pct > 0 ? 4 : 0, pct)}%`,
+                              background: `linear-gradient(90deg, ${sw.gradientEnd}, ${sw.chartFill})`,
+                            }}
+                          />
+                          {[10, 35, 65].map((tick) => (
+                            <span
+                              key={tick}
+                              aria-hidden="true"
+                              style={{ left: `${tick}%` }}
+                              className="absolute inset-y-0 w-px bg-[var(--surface-card)]/65"
+                            />
+                          ))}
+                        </div>
+
+                        <div className="text-[11px] text-[var(--muted-ink)] tabular-nums">
+                          {remaining > 0
+                            ? `${CurrencyFormatter.formatPesoCompact(remaining)} more to full bloom`
+                            : 'In full bloom — goal reached!'}
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Growth Progress Bar with Stage Ticks */}
-                    <div className="relative w-full h-2.5 rounded-full bg-[var(--surface-warm)] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-700 ease-out"
-                        style={{
-                          width: `${Math.max(pct > 0 ? 4 : 0, pct)}%`,
-                          background: `linear-gradient(90deg, ${sw.gradientEnd}, ${sw.chartFill})`,
+                    {/* Footer Row */}
+                    <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--outline-variant)]/35">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted-ink)]">
+                        <Pencil size={11} />
+                        <span>Tap card to edit</span>
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onContributeGoalClick(goal);
                         }}
-                      />
-                      {[10, 35, 65].map((tick) => (
-                        <span
-                          key={tick}
-                          aria-hidden="true"
-                          style={{ left: `${tick}%` }}
-                          className="absolute inset-y-0 w-px bg-[var(--surface-card)]/65"
-                        />
-                      ))}
-                    </div>
-
-                    <div className="text-[11px] text-[var(--muted-ink)] tabular-nums">
-                      {remaining > 0
-                        ? `${CurrencyFormatter.formatPesoCompact(remaining)} more to full bloom`
-                        : 'In full bloom — goal reached!'}
+                        className="h-9 px-4 rounded-full bg-[#D7EEF8] dark:bg-[#213A4A] border border-[#BEE2F1] dark:border-[#32566D] text-[#133345] dark:text-[#DDF1FA] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 active:scale-95 transition cursor-pointer whitespace-nowrap shadow-xs"
+                      >
+                        <Droplet size={13} fill="currentColor" />
+                        <span>Water &amp; Save</span>
+                      </button>
                     </div>
                   </div>
-                </div>
+                );
+              })}
+            </div>
+          )}
 
-                {/* Footer Row */}
-                <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--outline-variant)]/35">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted-ink)]">
-                    <Pencil size={11} />
-                    <span>Tap card to edit</span>
+          {/* Garden Harvest • Bloomed Trophy Shelf */}
+          {bloomedGoals.length > 0 && (
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-xl bg-[#FEF3C6] dark:bg-[#3A301D] text-[#8B6215] dark:text-[#FFE08A] flex items-center justify-center shrink-0">
+                    <Award size={15} />
                   </span>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onContributeGoalClick(goal);
-                    }}
-                    className="h-9 px-4 rounded-full bg-[#D7EEF8] dark:bg-[#213A4A] border border-[#BEE2F1] dark:border-[#32566D] text-[#133345] dark:text-[#DDF1FA] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 active:scale-95 transition cursor-pointer whitespace-nowrap shadow-xs"
-                  >
-                    <Droplet size={13} fill="currentColor" />
-                    <span>Water &amp; Save</span>
-                  </button>
+                  <div>
+                    <h3 className="font-display text-base font-medium text-[var(--ink)] leading-tight">
+                      Garden Harvest • Bloomed Shelf
+                    </h3>
+                    <p className="text-[11px] text-[var(--muted-ink)]">
+                      {bloomedGoals.length} dream{bloomedGoals.length === 1 ? '' : 's'} brought to full bloom
+                    </p>
+                  </div>
                 </div>
               </div>
-            );
-          })}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {bloomedGoals.map((goal) => {
+                  const sw = toPastelSwatch(goal.pastelColorKey);
+                  const canHarvest = goal.currentSavedCentavos > 0 && Boolean(onHarvestGoal);
+                  return (
+                    <div
+                      key={goal.id}
+                      onClick={() => onEditGoalClick(goal)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onEditGoalClick(goal);
+                        }
+                      }}
+                      className="rounded-[24px] bg-[var(--surface-card)] border border-[#E7CFA0]/80 dark:border-[#5C4B2A]/80 p-3.5 space-y-2.5 cursor-pointer hover:border-[var(--primary)] transition shadow-xs"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-16 h-16 rounded-2xl border border-[var(--outline-variant)]/55 bg-gradient-to-b from-[#FAF7EA] to-[#E9F3E4] dark:from-[#262319] dark:to-[#1E261E] flex items-center justify-center shrink-0">
+                          <PlantPotIllustration
+                            plantType={goal.plantType ?? 'SUNFLOWER'}
+                            progress={1}
+                            size={54}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 justify-between">
+                            <span className="font-display text-base font-medium text-[var(--ink)] truncate">
+                              {goal.name}
+                            </span>
+                            <span
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                              style={{ backgroundColor: sw.pillBg, color: sw.pillInk }}
+                            >
+                              {goal.isHarvested && goal.currentSavedCentavos === 0
+                                ? 'Harvested ✓'
+                                : 'Full Bloom 🌸'}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5">
+                            {goal.isHarvested && goal.currentSavedCentavos === 0
+                              ? `${CurrencyFormatter.formatPeso(goal.harvestedCentavos ?? goal.targetAmountCentavos)} harvested`
+                              : `${CurrencyFormatter.formatPeso(goal.currentSavedCentavos)} ready to harvest`}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-[var(--outline-variant)]/35 flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-[var(--muted-ink)]">Tap card to edit</span>
+                        {canHarvest && cards.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const defaultCard =
+                                (goal.linkedCardId && cards.some((c) => c.id === goal.linkedCardId)
+                                  ? goal.linkedCardId
+                                  : cards[0]?.id) ?? 0;
+                              setHarvestTarget(goal);
+                              setHarvestCardId(defaultCard);
+                              setHarvestNote('');
+                            }}
+                            className="h-8 px-3.5 rounded-full bg-[var(--primary-container)]/75 border border-[var(--primary)]/35 text-[var(--on-primary-container)] text-[11px] font-bold inline-flex items-center gap-1.5 hover:brightness-95 active:scale-95 transition cursor-pointer"
+                          >
+                            <Wallet size={12} />
+                            <span>Harvest to Wallet</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
+      )}
+
+      {/* Harvest Goal to Preferred Wallet Modal */}
+      {harvestTarget && (
+        <ModalContainer
+          open={harvestTarget !== null}
+          onClose={() => setHarvestTarget(null)}
+          title=""
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!harvestTarget || harvestCardId <= 0 || !onHarvestGoal) return;
+              onHarvestGoal(harvestTarget.id, harvestCardId, harvestNote);
+              setHarvestTarget(null);
+            }}
+            className="space-y-4"
+          >
+            <div className="rounded-[22px] border border-[#E7CFA0]/80 dark:border-[#5C4B2A]/80 bg-gradient-to-r from-[#FAF7EA] via-[#F2F9ED] to-[#EDF6EE] dark:from-[#262319] dark:via-[#1F251E] dark:to-[#19221C] px-4 py-3.5 flex items-center gap-3.5">
+              <div className="w-14 h-14 rounded-2xl bg-white/75 dark:bg-black/20 flex items-center justify-center shrink-0">
+                <PlantPotIllustration
+                  plantType={harvestTarget.plantType ?? 'SUNFLOWER'}
+                  progress={1}
+                  size={48}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold text-[var(--primary)]">
+                  Full Bloom Harvest 🌸
+                </div>
+                <div className="font-display text-base font-medium text-[var(--ink)] truncate">
+                  {harvestTarget.name}
+                </div>
+                <div className="text-sm font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                  {CurrencyFormatter.formatPeso(harvestTarget.currentSavedCentavos)} ready
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[var(--muted-ink)]">
+                  Harvest Into Wallet
+                </label>
+                {cards.length > 2 && (
+                  <span className="text-[10px] font-medium text-[var(--muted-ink)]">
+                    Swipe for {cards.length} wallets
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                {cards.map((c) => {
+                  const sw = toPastelSwatch(c.pastelColorKey);
+                  const selected = c.id === harvestCardId;
+                  const CardIcon =
+                    c.cardType === 'CASH'
+                      ? Wallet
+                      : c.cardType === 'EWALLET'
+                        ? Smartphone
+                        : Landmark;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setHarvestCardId(c.id)}
+                      className={`shrink-0 min-w-[164px] max-w-[205px] rounded-2xl px-3 py-2.5 border text-left transition cursor-pointer flex items-center gap-2.5 ${
+                        selected
+                          ? 'bg-[var(--primary-container)] border-[var(--primary)] text-[var(--on-primary-container)] shadow-xs'
+                          : 'bg-[var(--surface-card)] border-[var(--outline-variant)]/80 text-[var(--ink)] hover:border-[var(--primary)]/50'
+                      }`}
+                    >
+                      <span
+                        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: sw.pillBg, color: sw.pillInk }}
+                      >
+                        <CardIcon size={15} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold leading-tight truncate">{c.name}</span>
+                          {selected && <Check size={12} className="shrink-0 text-[var(--primary)]" />}
+                        </div>
+                        <div className="text-[11px] font-semibold text-[var(--muted-ink)] tabular-nums mt-0.5 truncate">
+                          {CurrencyFormatter.formatPeso(c.balanceCentavos)}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <input
+              type="text"
+              placeholder="Note (Optional, e.g., Booked flights!)"
+              value={harvestNote}
+              onChange={(e) => setHarvestNote(e.target.value)}
+              className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--outline-variant)] text-sm text-[var(--ink)] focus:outline-2 focus:outline-[var(--primary)]"
+            />
+
+            <button
+              type="submit"
+              disabled={harvestCardId <= 0 || harvestTarget.currentSavedCentavos <= 0}
+              className="w-full h-12 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-sm hover:brightness-95 transition cursor-pointer disabled:opacity-45 inline-flex items-center justify-center gap-1.5"
+            >
+              <Wallet size={15} />
+              <span>
+                Harvest {CurrencyFormatter.formatPeso(harvestTarget.currentSavedCentavos)} to{' '}
+                {cards.find((c) => c.id === harvestCardId)?.name ?? 'Wallet'}
+              </span>
+            </button>
+          </form>
+        </ModalContainer>
       )}
     </div>
   );

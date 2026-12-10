@@ -1,6 +1,17 @@
-import { PayCycleConfig, PayCycleWindow, RecurringFrequency } from '../types/models';
+import { PayCycleConfig, PayCycleWindow, RecurringFrequency, SeasonTheme } from '../types/models';
 
 const DAY_MS = 86_400_000;
+
+export function resolveActiveSeason(
+  pref?: SeasonTheme,
+): 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER' {
+  if (pref && pref !== 'AUTO') return pref;
+  const month = new Date().getMonth(); // 0=Jan..11=Dec
+  if (month >= 2 && month <= 4) return 'SPRING';
+  if (month >= 5 && month <= 7) return 'SUMMER';
+  if (month >= 8 && month <= 10) return 'AUTUMN';
+  return 'WINTER';
+}
 
 export function defaultBiWeeklyAnchor(): number {
   const d = new Date();
@@ -24,6 +35,8 @@ export function defaultPayCycleConfig(): PayCycleConfig {
     showPaydayCountdown: false,
     reminderHour: 20,
     monthlyBudgetCentavos: 0,
+    seasonTheme: 'AUTO',
+    categoryLimitsCentavos: {},
   };
 }
 
