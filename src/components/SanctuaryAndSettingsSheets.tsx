@@ -1769,7 +1769,7 @@ export const PayCycleSettingsSheet: React.FC<{
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {(Object.keys(SEASON_THEME_LABELS) as SeasonTheme[]).map((key) => {
-                    const active = (draft.seasonTheme ?? 'AUTO') === key;
+                    const active = (draft.seasonTheme ?? 'SUMMER') === key;
                     return (
                       <button
                         key={key}
